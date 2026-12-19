@@ -4,7 +4,6 @@ pub(crate) const SIM_PORTRAIT_SAFE_TOP: f32 = 52.0;
 pub(crate) const SIM_PORTRAIT_SAFE_BOTTOM: f32 = 32.0;
 pub(crate) const SIM_LANDSCAPE_SAFE_SIDE: f32 = 48.0;
 pub(crate) const SIM_LANDSCAPE_SAFE_BOTTOM: f32 = 21.0;
-
 pub(crate) const UI_BADGE_ZH: &str = "心理学 × 哲学 × 经济学 · 极速心流博弈";
 pub(crate) const UI_BADGE_MOBILE_ZH: &str = "心理学 × 哲学 × 经济学";
 pub(crate) const UI_TITLE_ZH: &str = "西西弗斯账本";
@@ -12,7 +11,6 @@ pub(crate) const UI_TITLE_EN: &str = "EUV SISYPHUS · CELESTIAL LEDGER";
 pub(crate) const UI_SUBTITLE_ZH: &str =
     "3秒上手：狂点推石冲刺高倍 · 见好就收落袋为安 · 低买高卖滚起复利 · 永恒轮回永久蜕变";
 pub(crate) const UI_SUBTITLE_MOBILE_ZH: &str = "狂点推石冲高倍 · 见好就收 · 套利复利 · 永恒轮回";
-
 pub(crate) const UI_BTN_START_DESKTOP_ZH: &str = "开始推石 [Space]";
 pub(crate) const UI_BTN_START_MOBILE_ZH: &str = "轻触开启命石账本";
 pub(crate) const UI_BTN_HELP_DESKTOP_ZH: &str = "指南 [H]";
@@ -30,11 +28,9 @@ pub(crate) const UI_BTN_SELL_SHARD_MOBILE_ZH: &str = "全部高抛";
 pub(crate) const UI_BTN_MUTE_ON_ZH: &str = "音效 [M]";
 pub(crate) const UI_BTN_MUTE_OFF_ZH: &str = "静音 [M]";
 pub(crate) const UI_BTN_PAUSE_ZH: &str = "暂停 [Esc]";
-
 pub(crate) const UI_TAB_ASSETS_ZH: &str = "要素飞轮";
 pub(crate) const UI_TAB_MARKET_ZH: &str = "行情套利";
 pub(crate) const UI_TAB_PHILOSOPHY_ZH: &str = "哲学轮回";
-
 pub(crate) const UI_LEFT_HEADER_ZH: &str = "经济学 · 生产要素与复利飞轮";
 pub(crate) const UI_SCHOOL_HEADER_ZH: &str = "哲学 · 学派立场与永恒轮回";
 pub(crate) const UI_CENTER_HEADER_ZH: &str = "心理学 · 推石博弈与黄金心流";

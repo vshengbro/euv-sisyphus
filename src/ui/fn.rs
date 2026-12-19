@@ -1070,48 +1070,48 @@ pub(crate) fn compute_ui_layout(
                 icon_btn_sz,
                 icon_btn_sz,
             );
-            let nav_h: f32 = 48.0;
+            let nav_h: f32 = 54.0;
             let bottom_nav: Rect =
                 Rect::new(safe.get_x(), safe.bottom() - nav_h, safe.get_width(), nav_h);
             let tab_w: f32 = (bottom_nav.get_width() - 16.0) / 3.0;
             let mobile_tab_btns: [Rect; 3] = [
                 Rect::new(
                     bottom_nav.get_x() + 4.0,
-                    bottom_nav.get_y() + 4.0,
+                    bottom_nav.get_y() + 5.0,
                     tab_w,
-                    40.0,
+                    44.0,
                 ),
                 Rect::new(
                     bottom_nav.get_x() + 8.0 + tab_w,
-                    bottom_nav.get_y() + 4.0,
+                    bottom_nav.get_y() + 5.0,
                     tab_w,
-                    40.0,
+                    44.0,
                 ),
                 Rect::new(
                     bottom_nav.get_x() + 12.0 + tab_w * 2.0,
-                    bottom_nav.get_y() + 4.0,
+                    bottom_nav.get_y() + 5.0,
                     tab_w,
-                    40.0,
+                    44.0,
                 ),
             ];
             let mid_y: f32 = top_bar.bottom() + gap;
-            let mid_h: f32 = (bottom_nav.get_y() - gap - mid_y).max(240.0);
-            let arena_h: f32 = (mid_h * 0.48).clamp(186.0, 318.0);
+            let mid_h: f32 = (bottom_nav.get_y() - gap - mid_y).max(248.0);
+            let arena_h: f32 = (mid_h * 0.52).clamp(210.0, 356.0);
             let center_panel: Rect = Rect::new(safe.get_x(), mid_y, safe.get_width(), arena_h);
             let drawer_y: f32 = center_panel.bottom() + gap;
-            let drawer_h: f32 = (bottom_nav.get_y() - gap - drawer_y).max(128.0);
+            let drawer_h: f32 = (bottom_nav.get_y() - gap - drawer_y).max(146.0);
             let drawer_panel: Rect = Rect::new(safe.get_x(), drawer_y, safe.get_width(), drawer_h);
             let orb_cx: f32 = center_panel.get_x() + center_panel.get_width() * 0.5;
-            let orb_cy: f32 = center_panel.get_y() + arena_h * 0.44;
-            let orb_radius: f32 = (arena_h * 0.21)
-                .min(center_panel.get_width() * 0.16)
-                .clamp(36.0, 64.0);
-            let cash_w: f32 = (center_panel.get_width() - 28.0).clamp(160.0, 264.0);
+            let orb_cy: f32 = center_panel.get_y() + arena_h * 0.43;
+            let orb_radius: f32 = (arena_h * 0.24)
+                .min(center_panel.get_width() * 0.19)
+                .clamp(44.0, 74.0);
+            let cash_w: f32 = (center_panel.get_width() - 28.0).clamp(176.0, 286.0);
             let cashout_btn: Rect = Rect::new(
                 center_panel.get_x() + (center_panel.get_width() - cash_w) * 0.5,
                 center_panel.bottom() - 56.0,
                 cash_w,
-                40.0,
+                44.0,
             );
             let (asset_btns, school_btns, ascend_btn, buy_shard_btn, sell_shard_btn) =
                 compute_mobile_drawer_hitboxes(drawer_panel, mobile_tab);
@@ -2629,15 +2629,20 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
     let market: &MarketEngine = view.get_market();
     let port: &Portfolio = view.get_portfolio();
     let phase_col: Color = market.get_phase().color();
-    ctx.fill_rounded_rect(chart, Color::rgba(7, 10, 17, 246), 10.0);
-    ctx.stroke_rect(chart, 1.1, Color::rgba(140, 184, 238, 56));
+    let cx: f32 = chart.get_x().round();
+    let cy: f32 = chart.get_y().round();
+    let cw_box: f32 = chart.get_width().round();
+    let ch_box: f32 = chart.get_height().round();
+    let snapped: Rect = Rect::new(cx, cy, cw_box, ch_box);
+    ctx.fill_rounded_rect(snapped, Color::rgba(6, 9, 16, 250), 10.0);
+    ctx.stroke_rect(snapped, 1.0, Color::rgba(132, 186, 248, 86));
     for g_idx in 1..4 {
-        let gy: f32 = chart.get_y() + chart.get_height() * (g_idx as f32 / 4.0);
+        let gy: f32 = (cy + ch_box * (g_idx as f32 / 4.0)).round() + 0.5;
         ctx.draw_line(
-            Point::new(chart.get_x() + 6.0, gy),
-            Point::new(chart.right() - 6.0, gy),
-            0.9,
-            Color::rgba(255, 255, 255, 20),
+            Point::new(cx + 8.0, gy),
+            Point::new(cx + cw_box - 8.0, gy),
+            1.0,
+            Color::rgba(164, 206, 255, 26),
         );
     }
     let hist: &Vec<f64> = market.get_history();
@@ -2656,70 +2661,105 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
     }
     let span: f64 = (hi - lo).max(16.0);
     let pad_x: f32 = 10.0;
-    let pad_y: f32 = 14.0;
-    let cw: f32 = (chart.get_width() - pad_x * 2.0).max(10.0);
-    let ch: f32 = (chart.get_height() - pad_y * 2.0).max(10.0);
-    let base_y: f32 = chart.get_y() + pad_y + ch;
-    let fill_tint: Color = Color::rgba(
+    let pad_y: f32 = 16.0;
+    let cw: f32 = (cw_box - pad_x * 2.0).max(10.0);
+    let ch: f32 = (ch_box - pad_y * 2.0).max(10.0);
+    let base_y: f32 = (cy + pad_y + ch).round();
+    let fill_upper: Color = Color::rgba(
         phase_col.get_red(),
         phase_col.get_green(),
         phase_col.get_blue(),
-        38,
+        42,
+    );
+    let fill_lower: Color = Color::rgba(
+        phase_col.get_red(),
+        phase_col.get_green(),
+        phase_col.get_blue(),
+        14,
     );
     let glow_line: Color = Color::rgba(
         phase_col.get_red(),
         phase_col.get_green(),
         phase_col.get_blue(),
-        96,
+        52,
     );
-    let mut last_pt: Point = Point::new(chart.get_x() + pad_x, base_y);
+    let crest_col: Color = Color::rgba(
+        phase_col.get_red().saturating_add(48),
+        phase_col.get_green().saturating_add(48),
+        phase_col.get_blue().saturating_add(48),
+        255,
+    );
+    let mut last_pt: Point = Point::new((cx + pad_x).round() + 0.5, base_y);
     for idx in 1..hist.len() {
-        let x0: f32 = chart.get_x() + pad_x + cw * ((idx - 1) as f32 / (hist.len() - 1) as f32);
-        let x1: f32 = chart.get_x() + pad_x + cw * (idx as f32 / (hist.len() - 1) as f32);
-        let y0: f32 = chart.get_y()
-            + pad_y
-            + ch * (1.0 - ((hist[idx - 1] - lo) / span).clamp(0.0, 1.0) as f32);
-        let y1: f32 =
-            chart.get_y() + pad_y + ch * (1.0 - ((hist[idx] - lo) / span).clamp(0.0, 1.0) as f32);
+        let x0: f32 =
+            (cx + pad_x + cw * ((idx - 1) as f32 / (hist.len() - 1) as f32)).round() + 0.5;
+        let x1: f32 = (cx + pad_x + cw * (idx as f32 / (hist.len() - 1) as f32)).round() + 0.5;
+        let y0: f32 =
+            (cy + pad_y + ch * (1.0 - ((hist[idx - 1] - lo) / span).clamp(0.0, 1.0) as f32))
+                .round()
+                + 0.5;
+        let y1: f32 = (cy + pad_y + ch * (1.0 - ((hist[idx] - lo) / span).clamp(0.0, 1.0) as f32))
+            .round()
+            + 0.5;
+        let mid_y0: f32 = ((y0 + base_y) * 0.5).round();
+        let mid_y1: f32 = ((y1 + base_y) * 0.5).round();
         ctx.fill_triangle(
-            Point::new(x0, base_y),
+            Point::new(x0, mid_y0),
             Point::new(x0, y0),
             Point::new(x1, y1),
-            fill_tint,
+            fill_upper,
+        );
+        ctx.fill_triangle(
+            Point::new(x0, mid_y0),
+            Point::new(x1, y1),
+            Point::new(x1, mid_y1),
+            fill_upper,
         );
         ctx.fill_triangle(
             Point::new(x0, base_y),
-            Point::new(x1, y1),
-            Point::new(x1, base_y),
-            fill_tint,
+            Point::new(x0, mid_y0),
+            Point::new(x1, mid_y1),
+            fill_lower,
         );
-        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 4.6, glow_line);
-        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 2.2, phase_col);
+        ctx.fill_triangle(
+            Point::new(x0, base_y),
+            Point::new(x1, mid_y1),
+            Point::new(x1, base_y),
+            fill_lower,
+        );
+        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 2.8, glow_line);
+        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 1.8, phase_col);
+        ctx.draw_line(
+            Point::new(x0, y0 - 0.5),
+            Point::new(x1, y1 - 0.5),
+            0.9,
+            crest_col,
+        );
         last_pt = Point::new(x1, y1);
     }
     if port.get_shards() > 1e-4 {
         let avg_t: f32 = ((port.get_shard_avg_cost() - lo) / span).clamp(0.0, 1.0) as f32;
-        let avg_y: f32 = chart.get_y() + pad_y + ch * (1.0 - avg_t);
+        let avg_y: f32 = (cy + pad_y + ch * (1.0 - avg_t)).round() + 0.5;
         ctx.draw_line(
-            Point::new(chart.get_x() + pad_x, avg_y),
-            Point::new(chart.get_x() + pad_x + cw, avg_y),
-            1.3,
-            Color::rgba(255, 222, 100, 192),
+            Point::new(cx + pad_x, avg_y),
+            Point::new(cx + pad_x + cw, avg_y),
+            1.0,
+            Color::rgba(255, 224, 108, 220),
         );
     }
     ctx.draw_text(
-        Point::new(chart.get_x() + 8.0, chart.get_y() + 3.0),
+        Point::new(cx + 8.0, cy + 3.0),
         format!("HIGH {:.0}", hi),
         9.5,
-        Color::rgba(176, 198, 226, 175),
+        Color::rgba(186, 212, 240, 215),
     );
     ctx.draw_text(
-        Point::new(chart.get_x() + 8.0, chart.bottom() - 14.0),
+        Point::new(cx + 8.0, cy + ch_box - 14.0),
         format!("LOW {:.0}", lo),
         9.5,
-        Color::rgba(176, 198, 226, 175),
+        Color::rgba(186, 212, 240, 215),
     );
-    let beacon_r: f32 = 6.0 + (view.get_anim_time() * 5.0).sin().abs() * 4.0;
+    let beacon_r: f32 = 5.5 + (view.get_anim_time() * 4.5).sin().abs() * 3.0;
     ctx.fill_circle(
         last_pt,
         beacon_r,
@@ -2727,10 +2767,11 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
             phase_col.get_red(),
             phase_col.get_green(),
             phase_col.get_blue(),
-            98,
+            68,
         ),
     );
-    ctx.fill_circle(last_pt, 3.2, Color::rgba(255, 255, 245, 255));
+    ctx.fill_circle(last_pt, 3.6, phase_col);
+    ctx.fill_circle(last_pt, 1.8, Color::rgba(255, 255, 250, 255));
 }
 
 /// Collects active temporary philosophical buff descriptions for display.
