@@ -150,13 +150,6 @@ pub fn euv_sisyphus_web_boot() {
     let Some(doc): Option<Document> = win.document() else {
         return;
     };
-    let Ok(Some(raw_el)) = doc.query_selector(WEB_SELECTOR_CANVAS) else {
-        return;
-    };
-    let Ok(canvas) = raw_el.dyn_into::<HtmlCanvasElement>() else {
-        return;
-    };
-    canvas.set_tab_index(0);
     let (left, top, css_w, css_h, dpr): (f64, f64, f64, f64, f32) = query_browser_viewport(&win);
     WEB_VIEWPORT_CACHE.with(|cell: &Cell<(f64, f64, f64, f64, f32)>| {
         cell.set((left, top, css_w, css_h, dpr));
@@ -183,6 +176,13 @@ pub fn euv_sisyphus_web_boot() {
         Paint::Background(Color::rgb(6, 8, 15))
     };
     app.mount(move || host.mount_viewport(viewport_style));
+    let Ok(Some(raw_el)) = doc.query_selector(WEB_SELECTOR_CANVAS) else {
+        return;
+    };
+    let Ok(canvas) = raw_el.dyn_into::<HtmlCanvasElement>() else {
+        return;
+    };
+    canvas.set_tab_index(0);
     WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
         if let Ok(mut guard) = slot.try_borrow_mut() {
             *guard = Some(app);
