@@ -1,4 +1,5 @@
 /target
 /dist
 /EuvSisyphus.app
+Cargo.lock
 .DS_Store

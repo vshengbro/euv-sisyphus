@@ -18,10 +18,6 @@ concurrency:
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: euv-sisyphus
-
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -32,10 +28,11 @@ jobs:
         with:
           path: euv-sisyphus
 
-      - name: checkout sibling euv dependency
-        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+      - name: checkout euv framework
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+          repository: euv-dev/euv
+          path: euv
 
       - name: setup rustfmt
         uses: dtolnay/rust-toolchain@stable
@@ -44,6 +41,7 @@ jobs:
           components: rustfmt
 
       - name: verify rust formatting
+        working-directory: euv-sisyphus
         run: cargo fmt --all -- --check
 
   clippy:
@@ -55,21 +53,11 @@ jobs:
         with:
           path: euv-sisyphus
 
-      - name: checkout sibling euv dependency
-        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+      - name: checkout euv framework
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.SIBLING_REPO_TOKEN }}
-
-      - name: install linux native link dependencies
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3; do
-            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxkbcommon-dev; then
-              exit 0
-            fi
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
-          done
-          exit 1
+          repository: euv-dev/euv
+          path: euv
 
       - name: setup clippy
         uses: dtolnay/rust-toolchain@stable
@@ -81,8 +69,10 @@ jobs:
         uses: ./euv-sisyphus/.github/actions/cache-cargo
         with:
           lane: ci-clippy
+          workspace: euv-sisyphus
 
       - name: run clippy with warnings denied
+        working-directory: euv-sisyphus
         run: cargo clippy --all-targets -- -D warnings
 
   tests:
@@ -95,21 +85,11 @@ jobs:
         with:
           path: euv-sisyphus
 
-      - name: checkout sibling euv dependency
-        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+      - name: checkout euv framework
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.SIBLING_REPO_TOKEN }}
-
-      - name: install linux native link dependencies
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3; do
-            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxkbcommon-dev; then
-              exit 0
-            fi
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
-          done
-          exit 1
+          repository: euv-dev/euv
+          path: euv
 
       - name: setup rust
         uses: dtolnay/rust-toolchain@stable
@@ -120,8 +100,10 @@ jobs:
         uses: ./euv-sisyphus/.github/actions/cache-cargo
         with:
           lane: ci-tests
+          workspace: euv-sisyphus
 
       - name: run unit tests and multi-form-factor headless smoke
+        working-directory: euv-sisyphus
         run: |
           set -euo pipefail
           cargo test -- --test-threads=1
@@ -139,10 +121,11 @@ jobs:
         with:
           path: euv-sisyphus
 
-      - name: checkout sibling euv dependency
-        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+      - name: checkout euv framework
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+          repository: euv-dev/euv
+          path: euv
 
       - name: setup rust webassembly target
         uses: dtolnay/rust-toolchain@stable
@@ -154,8 +137,10 @@ jobs:
         uses: ./euv-sisyphus/.github/actions/cache-cargo
         with:
           lane: ci-wasm
+          workspace: euv-sisyphus
 
       - name: check wasm32-unknown-unknown library with warnings denied
+        working-directory: euv-sisyphus
         run: |
           set -euo pipefail
           RUSTFLAGS='-D warnings -C target-feature=+bulk-memory -C target-feature=+simd128 --cfg getrandom_backend="wasm_js"' \

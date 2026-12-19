@@ -1,10 +1,14 @@
 name: Cache Cargo dependencies
-description: Cache Rust dependency compilations for a clean, source-identified job lane.
+description: Cache only Rust dependency compilations for a clean, source-identified job lane.
 
 inputs:
   lane:
     description: Job profile, target triple, and ABI cache lane.
     required: true
+  workspace:
+    description: Relative path to the Cargo workspace directory.
+    required: false
+    default: '.'
 
 runs:
   using: composite
@@ -14,6 +18,7 @@ runs:
       shell: bash
       env:
         LANE: ${{ inputs.lane }}
+        WORKSPACE: ${{ inputs.workspace }}
       run: |
         set -euo pipefail
         if [[ ! "${LANE}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
@@ -23,13 +28,15 @@ runs:
         repo="$(cd "${GITHUB_ACTION_PATH}/../../.." && pwd -P)"
         cd "${repo}"
         test "$(git rev-parse --is-inside-work-tree)" = true
-        git ls-files --error-unmatch Cargo.toml Cargo.lock >/dev/null
-        manifest_id="$(git ls-files --stage -z -- Cargo.toml Cargo.lock | git hash-object --stdin)"
-        sibling_id="$(git -C ../euv rev-parse HEAD)"
-        source_key="${LANE}-${manifest_id}-${sibling_id}"
+        test -z "$(git rev-parse --show-prefix)"
+        git ls-files --error-unmatch Cargo.toml >/dev/null
+        status="$(git status --porcelain --untracked-files=all)"
+        test -z "${status}"
+        manifest_id="$(git ls-files --stage -z -- Cargo.toml ':(glob)**/Cargo.toml' Cargo.lock .cargo/config.toml rust-toolchain.toml | git hash-object --stdin)"
+        source_key="${LANE}-${manifest_id}"
         {
           echo "key=${source_key}"
-          echo "workspace=euv-sisyphus"
+          echo "workspace=${WORKSPACE}"
         } >> "${GITHUB_OUTPUT}"
 
     - name: restore and save cargo dependency cache
@@ -38,6 +45,7 @@ runs:
         prefix-key: v1-rust-deps
         key: ${{ steps.source.outputs.key }}
         workspaces: ${{ steps.source.outputs.workspace }} -> target
+        env-vars: ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_LATEST_HOME ANDROID_API_LEVEL ANDROID_BUILD_TOOLS SDKROOT DEVELOPER_DIR IPHONEOS_DEPLOYMENT_TARGET MACOSX_DEPLOYMENT_TARGET
         add-job-id-key: 'false'
         cache-bin: 'false'
         cache-targets: 'true'

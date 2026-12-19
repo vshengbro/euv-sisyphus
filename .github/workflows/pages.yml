@@ -31,26 +31,16 @@ jobs:
         with:
           path: euv-sisyphus
 
-      - name: checkout sibling euv dependency
-        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+      - name: checkout euv framework
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+          repository: euv-dev/euv
+          path: euv
 
       - name: setup python
         uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-
-      - name: install linux native link dependencies
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3; do
-            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxkbcommon-dev; then
-              exit 0
-            fi
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
-          done
-          exit 1
 
       - name: install rust webassembly toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -60,7 +50,6 @@ jobs:
 
       - name: resolve package and wasm-bindgen versions
         id: versions
-        working-directory: euv-sisyphus
         run: |
           set -euo pipefail
           python3 -B - <<'PY' >> "$GITHUB_OUTPUT"
@@ -69,16 +58,17 @@ jobs:
           import subprocess
           import tomllib
 
-          cargo_toml = tomllib.loads(Path('Cargo.toml').read_text(encoding='utf-8'))
-          pkg_version = cargo_toml['package']['version']
+          cargo_toml = tomllib.loads(Path('euv-sisyphus/Cargo.toml').read_text(encoding='utf-8'))
+          package_version = cargo_toml['package']['version']
           meta = json.loads(
               subprocess.check_output(
                   [
                       'cargo',
                       'metadata',
-                      '--locked',
                       '--format-version',
                       '1',
+                      '--manifest-path',
+                      'euv-sisyphus/Cargo.toml',
                       '--filter-platform',
                       'wasm32-unknown-unknown',
                   ],
@@ -93,7 +83,7 @@ jobs:
               for dep in app_node['dependencies']
               if pkgs[dep]['name'] == 'wasm-bindgen'
           )
-          print(f'version={pkg_version}')
+          print(f'package={package_version}')
           print(f'wasm_bindgen={wb_version}')
           PY
 
@@ -138,7 +128,12 @@ jobs:
           [ "$(wasm-bindgen --version)" = "wasm-bindgen ${WASM_BINDGEN_VERSION}" ]
           echo "Installed $(wasm-bindgen --version)"
           if ! command -v wasm-opt >/dev/null 2>&1; then
-            sudo apt-get install -y -qq --no-install-recommends binaryen || true
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends binaryen || true
+          fi
+          if command -v wasm-opt >/dev/null 2>&1; then
+            echo "Installed $(wasm-opt --version)"
+          else
+            echo "wasm-opt unavailable; euv build will skip optional binaryen pass"
           fi
 
       - name: cache rust dependencies
@@ -148,26 +143,21 @@ jobs:
           CARGO_PROFILE_RELEASE_PANIC: abort
         with:
           lane: pages-web-wasm32-unknown-unknown-release
+          workspace: euv-sisyphus
 
-      - name: build release zero-js webassembly game bundle
-        working-directory: euv-sisyphus
+      - name: build release webassembly bundle
         run: |
           set -euo pipefail
-          cargo build --manifest-path ../euv/Cargo.toml --profile cli-fast -p euv-cli --bin euv
-          ../euv/target/cli-fast/euv build \
+          (cd euv && cargo build --profile cli-fast -p euv-cli)
+          (cd euv-sisyphus && ../euv/target/cli-fast/euv build \
             --target web \
+            --release \
             --package euv-sisyphus \
             --app-name "EuvSisyphus - 西西弗斯账本" \
-            --release \
             --out-dir dist/web \
-            --verify
-          ls -la dist/web
-
-      - name: configure github pages
-        uses: actions/configure-pages@v5
-        continue-on-error: true
-        with:
-          enablement: true
+            --manifest \
+            --verify)
+          ls -la euv-sisyphus/dist/web
 
       - name: upload github pages artifact
         uses: actions/upload-pages-artifact@v4
@@ -205,11 +195,9 @@ jobs:
         uses: actions/deploy-pages@v4
 
       - name: verify live github pages deployment
-        working-directory: euv-sisyphus
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
-          EXPECTED_VERSION: ${{ steps.versions.outputs.version }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
+          EXPECTED_VERSION: ${{ steps.versions.outputs.package }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -220,10 +208,10 @@ jobs:
           import time
           import urllib.request
 
-          owner, name = os.environ['GITHUB_REPOSITORY'].split('/', 1)
-          base = (os.environ.get('PAGE_URL') or f'https://{owner}.github.io/{name}/').rstrip('/')
+          owner, repo = os.environ['GITHUB_REPOSITORY'].split('/', 1)
+          base = (os.environ.get('PAGE_URL') or f'https://{owner}.github.io/{repo}').rstrip('/')
           expected_version = os.environ['EXPECTED_VERSION']
-          local_manifest = json.loads(Path('dist/web/euv-release.json').read_text(encoding='utf-8'))
+          local_manifest = json.loads(Path('euv-sisyphus/dist/web/euv-release.json').read_text(encoding='utf-8'))
           assert local_manifest['version'] == expected_version, (
               f"Local manifest version mismatch: {local_manifest['version']} != {expected_version}"
           )
@@ -237,7 +225,7 @@ jobs:
                   headers={
                       'Cache-Control': 'no-cache',
                       'Pragma': 'no-cache',
-                      'User-Agent': 'euv-sisyphus-pages-verifier/1.0',
+                      'User-Agent': 'euv-pages-verifier/1.0',
                   },
               )
               with urllib.request.urlopen(req, timeout=60) as response:
@@ -279,16 +267,15 @@ jobs:
           PY
 
       - name: upload showcase artifact to devhub.vip
-        working-directory: euv-sisyphus
         env:
           PAGE_ARTIFACT_API_KEY: ${{ secrets.PAGE_ARTIFACT_API_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${PAGE_ARTIFACT_API_KEY:-}" ]; then
-            echo "::notice::PAGE_ARTIFACT_API_KEY is not set; skipping optional devhub.vip showcase upload"
+          if [ -z "${PAGE_ARTIFACT_API_KEY}" ]; then
+            echo "::notice::PAGE_ARTIFACT_API_KEY not set; skipping devhub.vip upload"
             exit 0
           fi
-          python3 scripts/ci/upload_page_artifact.py \
-            --directory dist/web \
+          python3 euv-sisyphus/scripts/ci/upload_page_artifact.py \
+            --directory euv-sisyphus/dist/web \
             --name euv-sisyphus \
             --base-url https://devhub.vip
