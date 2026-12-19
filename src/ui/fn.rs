@@ -164,9 +164,21 @@ pub(crate) fn resolve_safe_insets(
             0.0
         }
     };
+    let is_portrait_mobile: bool = vp_h > vp_w && vp_w < 920.0;
+    let is_landscape_mobile: bool = vp_w >= vp_h && vp_h < 540.0;
+    let fallback_top: f32 = if is_portrait_mobile {
+        SIM_PORTRAIT_SAFE_TOP
+    } else if is_landscape_mobile {
+        28.0
+    } else {
+        0.0
+    };
     let max_h_each: f32 = (vp_w.max(320.0) * 0.16).max(0.0);
     let max_v_each: f32 = (vp_h.max(240.0) * 0.16).max(0.0);
-    let top: f32 = clean_f32(live.get_top()).max(sim.get_top()).min(max_v_each);
+    let top: f32 = clean_f32(live.get_top())
+        .max(sim.get_top())
+        .max(fallback_top)
+        .min(max_v_each);
     let right: f32 = clean_f32(live.get_right())
         .max(sim.get_right())
         .min(max_h_each);
