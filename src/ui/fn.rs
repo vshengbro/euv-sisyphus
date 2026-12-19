@@ -598,44 +598,46 @@ fn draw_celestial_stone(ctx: &mut GameRenderContext<'_>, vis: StoneVisual) {
     };
     ctx.fill_circle(
         center,
-        radius * 1.64,
+        radius * 1.54,
         if danger {
-            Color::rgba(246, 62, 52, 26)
+            Color::rgba(246, 62, 52, 28)
         } else if in_flow {
-            Color::rgba(255, 204, 68, 38)
+            Color::rgba(255, 204, 68, 42)
         } else {
-            Color::rgba(82, 158, 255, 22)
+            Color::rgba(88, 164, 255, 24)
         },
     );
     ctx.fill_circle(
         center,
-        radius * 1.32,
+        radius * 1.28,
         if danger {
-            Color::rgba(255, 108, 74, 44)
+            Color::rgba(255, 108, 74, 48)
         } else if in_flow {
-            Color::rgba(255, 218, 92, 60)
+            Color::rgba(255, 222, 96, 66)
         } else {
-            Color::rgba(132, 198, 255, 36)
+            Color::rgba(142, 206, 255, 42)
         },
     );
     let spin_speed: f32 = if in_flow { 1.55 } else { 0.58 } + (combo.min(30) as f32) * 0.038;
     let bezel_r: f32 = radius * 1.38;
-    for tick in 0..60 {
-        let ang: f32 = anim_time * spin_speed * 0.45 + (tick as f32 / 60.0) * TAU;
-        let is_cardinal: bool = tick % 15 == 0;
-        let is_major: bool = tick % 5 == 0;
+    let bezel_base_ang: f32 = anim_time * spin_speed * 0.45;
+    for tick in 0..36 {
+        let ang: f32 = bezel_base_ang + (tick as f32 / 36.0) * TAU;
+        let (sa, ca): (f32, f32) = ang.sin_cos();
+        let is_cardinal: bool = tick % 9 == 0;
+        let is_major: bool = tick % 3 == 0;
         let inner_len: f32 = if is_cardinal {
-            radius * 0.12
+            radius * 0.13
         } else if is_major {
-            radius * 0.075
+            radius * 0.082
         } else {
-            radius * 0.038
+            radius * 0.042
         };
         let r0: f32 = bezel_r - inner_len;
-        let p0: Point = Point::new(cx + ang.cos() * r0, cy + ang.sin() * r0);
-        let p1: Point = Point::new(cx + ang.cos() * bezel_r, cy + ang.sin() * bezel_r);
+        let p0: Point = Point::new(cx + ca * r0, cy + sa * r0);
+        let p1: Point = Point::new(cx + ca * bezel_r, cy + sa * bezel_r);
         let tick_col: Color = if is_cardinal {
-            Color::rgba(255, 244, 196, 228)
+            Color::rgba(255, 246, 204, 236)
         } else if is_major {
             ring_col
         } else {
@@ -643,35 +645,40 @@ fn draw_celestial_stone(ctx: &mut GameRenderContext<'_>, vis: StoneVisual) {
                 ring_col.get_red(),
                 ring_col.get_green(),
                 ring_col.get_blue(),
-                68,
+                74,
             )
         };
         ctx.draw_line(
             p0,
             p1,
             if is_cardinal {
-                1.9
+                2.0
             } else if is_major {
-                1.3
+                1.35
             } else {
-                0.9
+                0.95
             },
             tick_col,
         );
     }
     let inner_ring_r: f32 = radius * 1.18;
-    for seg in 0..32 {
-        if seg % 4 == 3 {
-            continue;
+    let inner_base_ang: f32 = -anim_time * spin_speed * 1.25;
+    let inner_step: f32 = TAU / 24.0;
+    let (mut prev_s, mut prev_c): (f32, f32) = inner_base_ang.sin_cos();
+    let inner_col: Color = Color::rgba(255, 236, 162, 152);
+    for seg in 0..24 {
+        let next_ang: f32 = inner_base_ang + (seg as f32 + 1.0) * inner_step;
+        let (next_s, next_c): (f32, f32) = next_ang.sin_cos();
+        if seg % 4 != 3 {
+            ctx.draw_line(
+                Point::new(cx + prev_c * inner_ring_r, cy + prev_s * inner_ring_r),
+                Point::new(cx + next_c * inner_ring_r, cy + next_s * inner_ring_r),
+                1.5,
+                inner_col,
+            );
         }
-        let a0: f32 = -anim_time * spin_speed * 1.25 + (seg as f32 / 32.0) * TAU;
-        let a1: f32 = -anim_time * spin_speed * 1.25 + ((seg + 1) as f32 / 32.0) * TAU;
-        ctx.draw_line(
-            Point::new(cx + a0.cos() * inner_ring_r, cy + a0.sin() * inner_ring_r),
-            Point::new(cx + a1.cos() * inner_ring_r, cy + a1.sin() * inner_ring_r),
-            1.4,
-            Color::rgba(255, 234, 158, 138),
-        );
+        prev_s = next_s;
+        prev_c = next_c;
     }
     let sat_count: usize = if in_flow { 6 } else { 4 };
     let mut sat_pts: [Point; 6] = [center; 6];
@@ -1435,54 +1442,56 @@ pub(crate) fn draw_backdrop(
     in_flow: bool,
     altitude: f32,
 ) {
-    ctx.clear(Color::rgb(6, 8, 15));
-    let bands: usize = 20;
+    ctx.clear(Color::rgb(4, 6, 13));
+    let bands: usize = 12;
     let bh: f32 = vp_h / bands as f32;
     for idx in 0..bands {
         let frac: f32 = idx as f32 / bands as f32;
+        let smooth: f32 = frac * frac;
         let red: u8 = if in_flow {
-            (11.0 + frac * 25.0) as u8
+            (8.0 + frac * 22.0 + smooth * 14.0) as u8
         } else {
-            (6.0 + frac * 14.0) as u8
+            (4.0 + frac * 11.0 + smooth * 8.0) as u8
         };
         let green: u8 = if in_flow {
-            (13.0 + frac * 20.0) as u8
+            (10.0 + frac * 18.0 + smooth * 10.0) as u8
         } else {
-            (9.0 + frac * 17.0) as u8
+            (6.0 + frac * 15.0 + smooth * 9.0) as u8
         };
-        let blue: u8 = (18.0 + frac * 28.0) as u8;
+        let blue: u8 = (15.0 + frac * 24.0 + smooth * 18.0) as u8;
         ctx.fill_rect(
-            Rect::new(0.0, idx as f32 * bh, vp_w, bh + 1.5),
+            Rect::new(0.0, idx as f32 * bh, vp_w, bh + 0.6),
             Color::rgb(red, green, blue),
         );
     }
     let peak_x: f32 = vp_w * 0.5;
     let peak_y: f32 = vp_h * 0.19;
-    let halo_scale: f32 = vp_w.min(vp_h) * 0.36;
+    let halo_scale: f32 = vp_w.min(vp_h) * 0.30;
     ctx.fill_circle(
-        Point::new(peak_x, peak_y + 28.0),
-        halo_scale + (anim_time * 1.4).sin() * 12.0,
+        Point::new(peak_x, peak_y + 24.0),
+        halo_scale + (anim_time * 1.4).sin() * 10.0,
         if in_flow {
-            Color::rgba(255, 198, 68, 30)
+            Color::rgba(255, 198, 68, 36)
         } else {
-            Color::rgba(86, 152, 255, 22)
+            Color::rgba(76, 148, 255, 26)
         },
     );
     ctx.fill_circle(
-        Point::new(vp_w * 0.20, vp_h * 0.34),
-        halo_scale * 0.72,
-        Color::rgba(118, 74, 214, 16),
+        Point::new(vp_w * 0.22, vp_h * 0.35),
+        halo_scale * 0.64,
+        Color::rgba(118, 68, 224, 18),
     );
     ctx.fill_circle(
-        Point::new(vp_w * 0.80, vp_h * 0.32),
-        halo_scale * 0.76,
-        Color::rgba(56, 178, 226, 16),
+        Point::new(vp_w * 0.78, vp_h * 0.33),
+        halo_scale * 0.66,
+        Color::rgba(48, 174, 232, 18),
     );
-    for ray_idx in 0..7 {
-        let phase: f32 = anim_time * 0.20 + ray_idx as f32 * 0.91;
-        let spread: f32 = (phase.sin() * 0.38) * vp_w;
-        let half_w: f32 = 34.0 + (phase * 1.3).cos().abs() * 34.0;
-        let ray_alpha: u8 = if in_flow { 22 } else { 11 };
+    for ray_idx in 0..5 {
+        let phase: f32 = anim_time * 0.18 + ray_idx as f32 * 1.26;
+        let (sp, cp): (f32, f32) = phase.sin_cos();
+        let spread: f32 = sp * 0.36 * vp_w;
+        let half_w: f32 = 30.0 + cp.abs() * 32.0;
+        let ray_alpha: u8 = if in_flow { 24 } else { 13 };
         ctx.fill_triangle(
             Point::new(peak_x, peak_y),
             Point::new(peak_x + spread - half_w, vp_h),
@@ -1490,81 +1499,108 @@ pub(crate) fn draw_backdrop(
             if in_flow {
                 Color::rgba(255, 214, 102, ray_alpha)
             } else {
-                Color::rgba(140, 198, 255, ray_alpha)
+                Color::rgba(136, 196, 255, ray_alpha)
             },
         );
     }
-    let mut star_pts: [Point; 12] = [Point::new(0.0, 0.0); 12];
-    for idx in 0..44 {
+    let mut star_pts: [Point; 10] = [Point::new(0.0, 0.0); 10];
+    let max_x: f32 = (vp_w - 4.0).max(5.0);
+    let max_y: f32 = (vp_h - 4.0).max(5.0);
+    let sky_h: f32 = (vp_h * 0.66).max(64.0);
+    for idx in 0..32_usize {
         let fidx: f32 = idx as f32;
-        let sx: f32 = ((fidx * 197.7 + anim_time * (3.2 + (idx % 5) as f32 * 2.1)) % vp_w)
-            .clamp(4.0, (vp_w - 4.0).max(5.0));
-        let sy: f32 = ((fidx * 89.3 + (anim_time * 0.32 + fidx).sin() * 14.0)
-            .rem_euclid(vp_h * 0.66))
-        .clamp(4.0, (vp_h - 4.0).max(5.0));
-        if let Some(star_slot) = star_pts.get_mut(idx) {
-            *star_slot = Point::new(sx, sy);
+        let speed: f32 = 2.6 + (idx % 4) as f32 * 1.9;
+        let sx: f32 = ((fidx * 223.7 + anim_time * speed) % vp_w).clamp(4.0, max_x);
+        let sy: f32 = ((fidx * 97.3 + (anim_time * 0.28 + fidx).sin() * 12.0).rem_euclid(sky_h))
+            .clamp(4.0, max_y);
+        let pt: Point = Point::new(sx, sy);
+        if idx < star_pts.len() {
+            star_pts[idx] = pt;
         }
-        let twinkle: f32 = (anim_time * 2.3 + fidx * 1.7).sin().abs();
-        let alpha: u8 = (50.0 + twinkle * 170.0) as u8;
-        let rad: f32 = 1.1 + (idx % 3) as f32 * 0.7;
-        let col: Color = if in_flow || idx % 4 == 0 {
-            Color::rgba(255, 226, 134, alpha)
+        let twinkle: f32 = (anim_time * 2.1 + fidx * 1.7).sin().abs();
+        let alpha: u8 = (46.0 + twinkle * 184.0) as u8;
+        let is_hero: bool = idx % 8 == 0;
+        let rad: f32 = if is_hero {
+            2.1
         } else {
-            Color::rgba(188, 220, 255, alpha)
+            1.0 + (idx % 3) as f32 * 0.55
         };
-        ctx.fill_circle(Point::new(sx, sy), rad, col);
-        if idx % 7 == 0 && twinkle > 0.74 {
-            ctx.draw_line(Point::new(sx - 5.0, sy), Point::new(sx + 5.0, sy), 0.9, col);
-            ctx.draw_line(Point::new(sx, sy - 5.0), Point::new(sx, sy + 5.0), 0.9, col);
+        let col: Color = if in_flow || idx % 4 == 0 {
+            Color::rgba(255, 228, 138, alpha)
+        } else {
+            Color::rgba(188, 222, 255, alpha)
+        };
+        ctx.fill_circle(pt, rad, col);
+        if is_hero && twinkle > 0.66 {
+            let spark: f32 = 4.5 + twinkle * 2.2;
+            ctx.draw_line(
+                Point::new(sx - spark, sy),
+                Point::new(sx + spark, sy),
+                0.95,
+                col,
+            );
+            ctx.draw_line(
+                Point::new(sx, sy - spark),
+                Point::new(sx, sy + spark),
+                0.95,
+                col,
+            );
         }
     }
-    for pair in 0..5 {
+    let max_const_sq: f32 = (vp_w * 0.28) * (vp_w * 0.28);
+    let const_col: Color = Color::rgba(186, 220, 255, 30);
+    for pair in 0..5_usize {
         let p0: Point = star_pts[pair * 2];
         let p1: Point = star_pts[pair * 2 + 1];
-        if (p0.get_x() - p1.get_x()).hypot(p0.get_y() - p1.get_y()) < vp_w * 0.28 {
-            ctx.draw_line(p0, p1, 0.75, Color::rgba(186, 218, 255, 26));
+        let dx: f32 = p0.get_x() - p1.get_x();
+        let dy: f32 = p0.get_y() - p1.get_y();
+        if dx * dx + dy * dy < max_const_sq {
+            ctx.draw_line(p0, p1, 0.8, const_col);
         }
     }
     ctx.fill_triangle(
         Point::new(vp_w * 0.22, vp_h * 0.37),
         Point::new(-40.0, vp_h),
         Point::new(vp_w * 0.56, vp_h),
-        Color::rgba(14, 19, 31, 188),
+        Color::rgba(11, 16, 29, 198),
     );
     ctx.fill_triangle(
         Point::new(vp_w * 0.78, vp_h * 0.35),
         Point::new(vp_w * 0.44, vp_h),
         Point::new(vp_w + 40.0, vp_h),
-        Color::rgba(16, 21, 35, 188),
+        Color::rgba(14, 19, 34, 198),
     );
     ctx.fill_triangle(
         Point::new(peak_x, peak_y),
         Point::new(vp_w * 0.10, vp_h),
         Point::new(peak_x, vp_h),
-        Color::rgba(19, 25, 39, 232),
+        Color::rgba(16, 22, 36, 238),
     );
     ctx.fill_triangle(
         Point::new(peak_x, peak_y),
         Point::new(peak_x, vp_h),
         Point::new(vp_w * 0.90, vp_h),
-        Color::rgba(30, 38, 58, 232),
+        Color::rgba(31, 41, 64, 238),
     );
     ctx.draw_line(
         Point::new(vp_w * 0.10, vp_h),
         Point::new(peak_x, peak_y),
-        1.8,
+        2.0,
         if in_flow {
-            Color::rgba(255, 210, 92, 134)
+            Color::rgba(255, 214, 96, 168)
         } else {
-            Color::rgba(118, 180, 255, 86)
+            Color::rgba(128, 192, 255, 108)
         },
     );
     ctx.draw_line(
         Point::new(peak_x, peak_y),
         Point::new(vp_w * 0.90, vp_h),
-        1.5,
-        Color::rgba(255, 226, 138, 74),
+        1.7,
+        if in_flow {
+            Color::rgba(255, 234, 152, 138)
+        } else {
+            Color::rgba(255, 226, 138, 92)
+        },
     );
     let horizon_y: f32 = vp_h * 0.77;
     for g_idx in 0..6 {

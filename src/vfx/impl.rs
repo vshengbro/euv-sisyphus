@@ -89,7 +89,7 @@ impl VfxEngine {
     pub fn spawn_burst(&mut self, cx: f32, cy: f32, count: usize, color: Color, ring: bool) {
         for _ in 0..count {
             if self.get_particles().len() >= VFX_MAX_PARTICLES {
-                let _: SparkParticle = self.get_mut_particles().remove(0);
+                let _: SparkParticle = self.get_mut_particles().swap_remove(0);
             }
             let ang: f32 = self.next_unit() * TAU;
             let spd: f32 = 120.0 + self.next_unit() * 390.0;
@@ -108,7 +108,7 @@ impl VfxEngine {
         }
         if ring {
             if self.get_rings().len() + 2 >= VFX_MAX_RINGS {
-                let _: ShockwaveRing = self.get_mut_rings().remove(0);
+                let _: ShockwaveRing = self.get_mut_rings().swap_remove(0);
             }
             self.get_mut_rings()
                 .push(ShockwaveRing::new(cx, cy, 0.0, 0.54, 235.0, 3.8, color));
