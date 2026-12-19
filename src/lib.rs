@@ -46,8 +46,9 @@ use std::{
 use euv::Framebuffer;
 use euv::{
     App, AppConfig, Color, FlexFactor, FrameStats, GameEngineHost, GameRenderContext, GameScene,
-    ImageBuffer, InputState, KeyCode, Length, PlatformError, Point, PointerButton, PresentMode,
-    Rect, RenderConfig, SafeAreaInsets, Signal, Size, Style, style,
+    HeadlessPlatform, ImageBuffer, InputState, KeyCode, Length, PlatformBackend, PlatformError,
+    PlatformKind, Point, PointerButton, PresentMode, Rect, RenderConfig, RenderMode,
+    SafeAreaInsets, Signal, Size, Style, style,
 };
 #[cfg(target_arch = "wasm32")]
 use euv::{

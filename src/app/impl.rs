@@ -100,6 +100,51 @@ impl SisyphusApp {
         Ok(())
     }
 
+    /// Creates an embedded mobile `App` backed by a simulated host `PlatformKind` for Android/iOS bridges.
+    ///
+    /// # Arguments
+    ///
+    /// - `PlatformKind` - Target mobile host platform kind.
+    /// - `RenderMode` - Requested rendering pipeline mode.
+    ///
+    /// # Returns
+    ///
+    /// - `Result<App, PlatformError>` - Configured application runtime ready for surface attachment.
+    pub fn create_mobile_app(
+        platform: PlatformKind,
+        mode: RenderMode,
+    ) -> Result<App, PlatformError> {
+        let mut config: AppConfig =
+            Self::build_config_with_mode(false, MobilePreviewMode::Portrait);
+        if mode == RenderMode::Software {
+            config.get_mut_window().set_render(RenderConfig::software());
+        } else {
+            config
+                .get_mut_window()
+                .set_render(RenderConfig::hardware_direct());
+        }
+        let backend: Box<dyn PlatformBackend> = Box::new(HeadlessPlatform::emulating(
+            platform,
+            1.0,
+            SafeAreaInsets::default(),
+        ));
+        let mut app: App = App::with_platform(config, backend)?;
+        app.set_fps_limit(None);
+        let safe_sig: Signal<SafeAreaInsets> = app.safe_area_signal();
+        let scene: SisyphusScene =
+            SisyphusScene::create_with_mode(false, MobilePreviewMode::Portrait, Some(safe_sig));
+        let host: GameEngineHost = GameEngineHost::new(scene, FIXED_STEP_SECS);
+        app.attach_game_host(host.clone());
+        let viewport_style: Style = style! {
+            Width::Size(Length::Percent(100.0))
+            Height::Size(Length::Percent(100.0))
+            Flex::Grow(FlexFactor::One)
+            Paint::Background(Color::rgb(4, 6, 13))
+        };
+        app.mount(move || host.mount_viewport(viewport_style));
+        Ok(app)
+    }
+
     /// Entrypoint invoked by the binary target, parsing `--headless`, `--mobile`, and `--mobile-landscape`.
     pub fn run_cli() {
         let cli_args: Vec<String> = args().collect();
