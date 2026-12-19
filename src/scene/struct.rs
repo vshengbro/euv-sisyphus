@@ -76,4 +76,13 @@ pub struct SisyphusScene {
     /// Deterministic PRNG state for Pascal's Wager coin flip.
     #[get(type(copy))]
     pub(crate) rng_state: u64,
+    /// Whether a horizontal tab-swipe gesture is currently active.
+    #[get(type(copy))]
+    pub(crate) swipe_active: bool,
+    /// X coordinate where the active swipe gesture started.
+    #[get(type(copy))]
+    pub(crate) swipe_start_x: f32,
+    /// Y coordinate where the active swipe gesture started.
+    #[get(type(copy))]
+    pub(crate) swipe_start_y: f32,
 }

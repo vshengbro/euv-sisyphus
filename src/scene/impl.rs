@@ -71,6 +71,9 @@ impl SisyphusScene {
             toast_text: String::new(),
             toast_timer: 0.0,
             rng_state: 0x5159_9405_u64,
+            swipe_active: false,
+            swipe_start_x: 0.0,
+            swipe_start_y: 0.0,
         }
     }
 
@@ -859,14 +862,40 @@ impl GameScene for SisyphusScene {
         if let Some(action) = self.poll_hotkeys(input) {
             self.apply_action(action);
         } else {
-            let has_dilemma: bool = self.get_prestige().get_active_dilemma().is_some();
-            if let Some(action) = poll_ui_click(
-                input,
-                (self.get_vp_w(), self.get_vp_h()),
-                self.get_safe_insets(),
-                (self.get_screen(), self.get_mobile_tab(), has_dilemma),
-            ) {
-                self.apply_action(action);
+            let ptr: Point = input.get_pointer_position();
+            let mut swipe_consumed: bool = false;
+            if self.get_screen() == UiScreen::Playing && self.get_vp_w() < 920.0 {
+                if input.is_button_just_pressed(PointerButton::Primary) {
+                    self.set_swipe_active(true);
+                    self.set_swipe_start_x(ptr.get_x());
+                    self.set_swipe_start_y(ptr.get_y());
+                } else if !input.is_button_down(PointerButton::Primary) && self.get_swipe_active() {
+                    let dx: f32 = ptr.get_x() - self.get_swipe_start_x();
+                    let dy: f32 = ptr.get_y() - self.get_swipe_start_y();
+                    self.set_swipe_active(false);
+                    if dx.abs() >= 56.0 && dx.abs() > dy.abs() * 1.4 {
+                        let next_tab: MobileTab = if dx < 0.0 {
+                            self.get_mobile_tab().next()
+                        } else {
+                            self.get_mobile_tab().next().next()
+                        };
+                        self.apply_action(UiAction::SelectMobileTab(next_tab));
+                        swipe_consumed = true;
+                    }
+                }
+            } else {
+                self.set_swipe_active(false);
+            }
+            if !swipe_consumed {
+                let has_dilemma: bool = self.get_prestige().get_active_dilemma().is_some();
+                if let Some(action) = poll_ui_click(
+                    input,
+                    (self.get_vp_w(), self.get_vp_h()),
+                    self.get_safe_insets(),
+                    (self.get_screen(), self.get_mobile_tab(), has_dilemma),
+                ) {
+                    self.apply_action(action);
+                }
             }
         }
         let is_playing: bool = self.get_screen() == UiScreen::Playing;
