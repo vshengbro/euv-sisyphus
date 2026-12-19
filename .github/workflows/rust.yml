@@ -42,7 +42,7 @@ jobs:
 
       - name: verify rust formatting
         working-directory: euv-sisyphus
-        run: cargo fmt --all -- --check
+        run: cargo fmt -- --check
 
   clippy:
     runs-on: ubuntu-latest
