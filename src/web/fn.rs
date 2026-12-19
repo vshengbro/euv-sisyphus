@@ -159,7 +159,8 @@ pub fn euv_sisyphus_web_boot() {
         css_w.round().max(320.0) as u32,
         css_h.round().max(240.0) as u32,
     );
-    cfg.get_mut_window().set_render(RenderConfig::adaptive());
+    cfg.get_mut_window()
+        .set_render(RenderConfig::hardware_direct().with_present_mode(PresentMode::Immediate));
     let Ok(mut app) = App::new(cfg) else {
         return;
     };
@@ -173,7 +174,7 @@ pub fn euv_sisyphus_web_boot() {
         Width::Size(Length::Percent(100.0))
         Height::Size(Length::Percent(100.0))
         Flex::Grow(FlexFactor::One)
-        Paint::Background(Color::rgb(6, 8, 15))
+        Paint::Background(Color::rgb(4, 6, 13))
     };
     app.mount(move || host.mount_viewport(viewport_style));
     let Ok(Some(raw_el)) = doc.query_selector(WEB_SELECTOR_CANVAS) else {

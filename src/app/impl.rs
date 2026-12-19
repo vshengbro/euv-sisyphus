@@ -89,7 +89,7 @@ impl SisyphusApp {
             Width::Size(Length::Percent(100.0))
             Height::Size(Length::Percent(100.0))
             Flex::Grow(FlexFactor::One)
-            Paint::Background(Color::rgb(7, 9, 16))
+            Paint::Background(Color::rgb(4, 6, 13))
         };
         app.mount(move || host.mount_viewport(viewport_style));
         if headless {
