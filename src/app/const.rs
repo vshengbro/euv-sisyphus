@@ -1,0 +1,13 @@
+pub(crate) const HEADLESS_FLAG: &str = "--headless";
+pub(crate) const MOBILE_PORTRAIT_FLAG: &str = "--mobile";
+pub(crate) const MOBILE_LANDSCAPE_FLAG: &str = "--mobile-landscape";
+pub(crate) const APP_MIN_WIDTH: u32 = 340;
+pub(crate) const APP_MIN_HEIGHT: u32 = 360;
+pub(crate) const APP_MOBILE_WIDTH: u32 = 390;
+pub(crate) const APP_MOBILE_HEIGHT: u32 = 844;
+pub(crate) const APP_LANDSCAPE_WIDTH: u32 = 844;
+pub(crate) const APP_LANDSCAPE_HEIGHT: u32 = 390;
+pub(crate) const APP_WINDOW_TITLE: &str = "EuvSisyphus - 西西弗斯账本";
+pub(crate) const APP_WINDOW_WIDTH: u32 = 1360;
+pub(crate) const APP_WINDOW_HEIGHT: u32 = 820;
+pub(crate) const FIXED_STEP_SECS: f32 = 1.0 / 60.0;

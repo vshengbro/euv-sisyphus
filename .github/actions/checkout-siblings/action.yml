@@ -1,0 +1,33 @@
+name: Checkout sibling euv dependency
+description: Check out the sibling euv repository beside euv-sisyphus for Cargo path dependency resolution.
+
+inputs:
+  token:
+    description: Optional GitHub token for checking out sibling euv repository
+    required: false
+    default: ''
+  ref:
+    description: Pinned git revision or branch of euv-dev/euv
+    required: false
+    default: '968cd6a7e25b69038333aa79b53c2d6de196792c'
+
+runs:
+  using: composite
+  steps:
+    - name: checkout sibling euv repository
+      uses: actions/checkout@v4
+      with:
+        repository: euv-dev/euv
+        ref: ${{ inputs.ref }}
+        persist-credentials: false
+        path: euv
+        token: ${{ inputs.token || github.token }}
+
+    - name: verify sibling workspace layout
+      shell: bash
+      run: |
+        set -euo pipefail
+        test -f euv-sisyphus/Cargo.toml
+        test -f euv/Cargo.toml
+        test -f euv/cli/Cargo.toml
+        echo "Verified sibling workspace layout: euv-sisyphus + euv ($(git -C euv rev-parse --short HEAD))"

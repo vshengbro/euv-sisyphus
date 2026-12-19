@@ -1,0 +1,14 @@
+pub(crate) const FLOW_INIT_SEED: u64 = 0xD1B5_4A32_D192_ED03;
+pub(crate) const FLOW_CPS_THRESHOLD: f32 = 2.8;
+pub(crate) const BASE_CRIT_CHANCE: f64 = 0.14;
+pub(crate) const PRD_CRIT_STEP: f64 = 0.055;
+pub(crate) const SUMMIT_ALTITUDE: f32 = 100.0;
+pub(crate) const COLLAPSE_START_ALT: f32 = 50.0;
+pub(crate) const MS_DONE_ZH: &str = "★ 全部心理学里程碑已达成 · 自由冲榜";
+pub(crate) const MS_0_ZH: &str = "初推命石：点击或按 Space 推石 10 次";
+pub(crate) const MS_1_ZH: &str = "落袋为安：按 C 结算一次推石收益";
+pub(crate) const MS_2_ZH: &str = "资本萌芽：购买任意 1 份经济资产";
+pub(crate) const MS_3_ZH: &str = "黄金心流：保持连击进入心流态";
+pub(crate) const MS_4_ZH: &str = "市场套利：高抛金筹码实现正收益";
+pub(crate) const MS_5_ZH: &str = "西西弗斯登顶：将命石推至 100% 山顶";
+pub(crate) const MS_6_ZH: &str = "永恒轮回：完成 1 次哲学飞升";

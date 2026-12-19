@@ -1,0 +1,162 @@
+name: rust
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: euv-sisyphus
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout euv-sisyphus
+        uses: actions/checkout@v4
+        with:
+          path: euv-sisyphus
+
+      - name: checkout sibling euv dependency
+        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+
+      - name: setup rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: verify rust formatting
+        run: cargo fmt --all -- --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: checkout euv-sisyphus
+        uses: actions/checkout@v4
+        with:
+          path: euv-sisyphus
+
+      - name: checkout sibling euv dependency
+        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+
+      - name: install linux native link dependencies
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxkbcommon-dev; then
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
+          done
+          exit 1
+
+      - name: setup clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: reuse cargo dependencies
+        uses: ./euv-sisyphus/.github/actions/cache-cargo
+        with:
+          lane: ci-clippy
+
+      - name: run clippy with warnings denied
+        run: cargo clippy --all-targets -- -D warnings
+
+  tests:
+    needs: [check, clippy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: checkout euv-sisyphus
+        uses: actions/checkout@v4
+        with:
+          path: euv-sisyphus
+
+      - name: checkout sibling euv dependency
+        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+
+      - name: install linux native link dependencies
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxkbcommon-dev; then
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 5))
+          done
+          exit 1
+
+      - name: setup rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: reuse cargo dependencies
+        uses: ./euv-sisyphus/.github/actions/cache-cargo
+        with:
+          lane: ci-tests
+
+      - name: run unit tests and multi-form-factor headless smoke
+        run: |
+          set -euo pipefail
+          cargo test -- --test-threads=1
+          cargo run -- --headless
+          cargo run -- --headless --mobile
+          cargo run -- --headless --mobile-landscape
+
+  wasm-check:
+    needs: [check, clippy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: checkout euv-sisyphus
+        uses: actions/checkout@v4
+        with:
+          path: euv-sisyphus
+
+      - name: checkout sibling euv dependency
+        uses: ./euv-sisyphus/.github/actions/checkout-siblings
+        with:
+          token: ${{ secrets.SIBLING_REPO_TOKEN }}
+
+      - name: setup rust webassembly target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: reuse cargo dependencies
+        uses: ./euv-sisyphus/.github/actions/cache-cargo
+        with:
+          lane: ci-wasm
+
+      - name: check wasm32-unknown-unknown library with warnings denied
+        run: |
+          set -euo pipefail
+          RUSTFLAGS='-D warnings -C target-feature=+bulk-memory -C target-feature=+simd128 --cfg getrandom_backend="wasm_js"' \
+            cargo check --lib --target wasm32-unknown-unknown
