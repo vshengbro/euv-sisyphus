@@ -59,17 +59,17 @@ Prebuilt installers and packages for Windows, macOS, Linux, Android (`.apk`), iO
 
 ## Workspace Architecture
 
-| Path | Responsibility |
-| :--- | :------------- |
-| `src/app/`, `src/web/` | Native, mobile bridge, and WebAssembly entrypoints with safe-area sync. |
-| `src/psychology/` | Flow-state pacing, resonance crits, risk-reward altitude, and milestones. |
-| `src/economy/` | Production factors, compounding balance, and market index cycles. |
-| `src/philosophy/` | Switchable schools, classical paradox dilemmas, and ascension multipliers. |
-| `src/ui/` | Safe-area responsive layout, icon atlas, pixel-snapped chart, and swipe HUD. |
-| `src/vfx/`, `src/audio/` | Procedural particles, flashes, and stereo synthesized audio. |
-| `src/scene/` | Simulation loop, gesture/click routing, and frame snapshot rendering. |
-| `scripts/ci/` | Signed Android APK and iOS Simulator `.app` bundle builders. |
-| `tests/` | Simulation, economy, layout, and regression test suites. |
+| Path                     | Responsibility                                                               |
+| :----------------------- | :--------------------------------------------------------------------------- |
+| `src/app/`, `src/web/`   | Native, mobile bridge, and WebAssembly entrypoints with safe-area sync.      |
+| `src/psychology/`        | Flow-state pacing, resonance crits, risk-reward altitude, and milestones.    |
+| `src/economy/`           | Production factors, compounding balance, and market index cycles.            |
+| `src/philosophy/`        | Switchable schools, classical paradox dilemmas, and ascension multipliers.   |
+| `src/ui/`                | Safe-area responsive layout, icon atlas, pixel-snapped chart, and swipe HUD. |
+| `src/vfx/`, `src/audio/` | Procedural particles, flashes, and stereo synthesized audio.                 |
+| `src/scene/`             | Simulation loop, gesture/click routing, and frame snapshot rendering.        |
+| `scripts/ci/`            | Signed Android APK and iOS Simulator `.app` bundle builders.                 |
+| `tests/`                 | Simulation, economy, layout, and regression test suites.                     |
 
 ---
 
