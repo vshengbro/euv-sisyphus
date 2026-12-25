@@ -41,7 +41,7 @@ impl MobileTab {
     ///
     /// # Returns
     ///
-    /// - `&'static str` - Compact four-character tab title.
+    /// - `&'static str` - Compact tab title.
     pub const fn label_zh(self) -> &'static str {
         match self {
             Self::Assets => UI_TAB_ASSETS_ZH,
@@ -64,9 +64,35 @@ impl MobileTab {
     }
 }
 
+/// Inherent implementation of [`CodexTab`].
+impl CodexTab {
+    /// Returns all four Codex modal sub-tabs in header display order.
+    ///
+    /// # Returns
+    ///
+    /// - `[Self; 4]` - Ordered Codex tab list.
+    pub const fn all() -> [Self; 4] {
+        [Self::Relics, Self::Achievements, Self::Quotes, Self::Stats]
+    }
+
+    /// Returns the localized Chinese label for this Codex tab.
+    ///
+    /// # Returns
+    ///
+    /// - `&'static str` - Tab label.
+    pub const fn label_zh(self) -> &'static str {
+        match self {
+            Self::Relics => UI_CODEX_TAB_RELICS_ZH,
+            Self::Achievements => UI_CODEX_TAB_ACH_ZH,
+            Self::Quotes => UI_CODEX_TAB_QUOTES_ZH,
+            Self::Stats => UI_CODEX_TAB_STATS_ZH,
+        }
+    }
+}
+
 /// Inherent implementation of [`IconKind`].
 impl IconKind {
-    /// Returns all thirteen procedural icon variants in atlas storage order.
+    /// Returns all sixteen procedural icon variants in atlas storage order.
     ///
     /// # Returns
     ///
@@ -79,11 +105,14 @@ impl IconKind {
             Self::Credit,
             Self::Algorithm,
             Self::Stoicism,
+            Self::Absurdism,
             Self::Hedonism,
-            Self::Utilitarianism,
-            Self::Existentialism,
+            Self::Nihilism,
+            Self::Pragmatism,
             Self::SoundOn,
             Self::SoundOff,
+            Self::Codex,
+            Self::Settings,
             Self::Guide,
             Self::Pause,
         ]
@@ -102,13 +131,16 @@ impl IconKind {
             Self::Credit => 3,
             Self::Algorithm => 4,
             Self::Stoicism => 5,
-            Self::Hedonism => 6,
-            Self::Utilitarianism => 7,
-            Self::Existentialism => 8,
-            Self::SoundOn => 9,
-            Self::SoundOff => 10,
-            Self::Guide => 11,
-            Self::Pause => 12,
+            Self::Absurdism => 6,
+            Self::Hedonism => 7,
+            Self::Nihilism => 8,
+            Self::Pragmatism => 9,
+            Self::SoundOn => 10,
+            Self::SoundOff => 11,
+            Self::Codex => 12,
+            Self::Settings => 13,
+            Self::Guide => 14,
+            Self::Pause => 15,
         }
     }
 
@@ -130,36 +162,39 @@ impl IconKind {
         }
     }
 
-    /// Maps a philosophical school to its dedicated classical emblem icon.
+    /// Maps a philosophical doctrine to its dedicated classical emblem icon.
     ///
     /// # Arguments
     ///
-    /// - `School` - Philosophical school variant.
+    /// - `School` - Philosophical doctrine variant.
     ///
     /// # Returns
     ///
-    /// - `Self` - Corresponding school emblem icon.
+    /// - `Self` - Corresponding doctrine emblem icon.
     pub const fn for_school(school: School) -> Self {
         match school {
             School::Stoicism => Self::Stoicism,
+            School::Absurdism => Self::Absurdism,
             School::Hedonism => Self::Hedonism,
-            School::Utilitarianism => Self::Utilitarianism,
-            School::Existentialism => Self::Existentialism,
+            School::Nihilism => Self::Nihilism,
+            School::Pragmatism => Self::Pragmatism,
         }
     }
 }
 
 /// Inherent implementation of [`IconAtlas`].
 impl IconAtlas {
-    /// Generates all thirteen `64x64` RGBA8 icons using `2x2` supersampled analytical signed-distance fields.
+    /// Generates all 16 `64x64` icons and all 4 `160x160` physically shaded sculpted zone boulders once at startup.
     ///
     /// # Returns
     ///
-    /// - `Self` - Pre-baked zero-copy procedural icon atlas.
+    /// - `Self` - Pre-baked zero-copy procedural art atlas.
     pub fn create() -> Self {
         let variants: [IconKind; ICON_COUNT] = IconKind::all();
         let icons: [ImageBuffer; ICON_COUNT] = variants.map(Self::bake_icon);
-        Self { icons }
+        let zones: [MountainZone; BOULDER_ZONE_COUNT] = MountainZone::all();
+        let boulders: [ImageBuffer; BOULDER_ZONE_COUNT] = zones.map(Self::bake_boulder);
+        Self { icons, boulders }
     }
 
     /// Returns a zero-copy cloned `ImageBuffer` handle for the requested icon variant.
@@ -175,11 +210,30 @@ impl IconAtlas {
         self.get_icons()[kind.index()].clone()
     }
 
+    /// Returns a zero-copy cloned `ImageBuffer` handle for the sculpted boulder of `zone`.
+    ///
+    /// # Arguments
+    ///
+    /// - `MountainZone` - Active mountain zone.
+    ///
+    /// # Returns
+    ///
+    /// - `ImageBuffer` - Shared `160x160` RGBA8 sculpted boulder texture.
+    pub fn boulder(&self, zone: MountainZone) -> ImageBuffer {
+        let idx: usize = match zone {
+            MountainZone::TartarusFoothills => 0,
+            MountainZone::ScorchedRidge => 1,
+            MountainZone::CloudSpire => 2,
+            MountainZone::OlympusThreshold => 3,
+        };
+        self.get_boulders()[idx].clone()
+    }
+
     /// Evaluates distance from point `(px, py)` to line segment `(ax, ay)-(bx, by)`.
     ///
     /// # Arguments
     ///
-    /// - `(f32, f32)` - Sample point in normalized `[-1.0, 1.0]` icon coordinates.
+    /// - `(f32, f32)` - Sample point in normalized `[-1.0, 1.0]` coordinates.
     /// - `(f32, f32)` - Segment start coordinate.
     /// - `(f32, f32)` - Segment end coordinate.
     ///
@@ -231,7 +285,7 @@ impl IconAtlas {
         raw * raw * (3.0 - 2.0 * raw)
     }
 
-    /// Alpha-blends a premultiplied foreground RGBA sample over an accumulator RGBA color.
+    /// Alpha-blends a foreground RGB sample over an accumulator RGBA color.
     ///
     /// # Arguments
     ///
@@ -260,6 +314,168 @@ impl IconAtlas {
         let out_g: f32 = (fg.1 * sa + dst.1 * dst.3 * inv) / out_a;
         let out_b: f32 = (fg.2 * sa + dst.2 * dst.3 * inv) / out_a;
         (out_r, out_g, out_b, out_a)
+    }
+
+    /// Evaluates smooth trigonometric rock height noise for sculpted boulder normal mapping.
+    ///
+    /// # Arguments
+    ///
+    /// - `f32` - Normalized X coordinate on the sphere.
+    /// - `f32` - Normalized Y coordinate on the sphere.
+    /// - `f32` - Normalized Z depth coordinate on the sphere.
+    /// - `f32` - Zone seed phase offset.
+    ///
+    /// # Returns
+    ///
+    /// - `f32` - Rock surface elevation offset in `[-1.0, 1.0]`.
+    fn rock_height(x: f32, y: f32, z: f32, seed: f32) -> f32 {
+        let w1: f32 = (x * 5.2 + y * 3.7 + seed).sin() * (z * 4.8 - y * 2.9).cos();
+        let w2: f32 = (x * 11.4 - z * 9.6 + seed * 1.7).sin() * 0.45;
+        let w3: f32 = ((x * 21.0 + y * 19.0).cos() * (z * 18.0 - x * 14.0).sin()) * 0.22;
+        let crater_a: f32 = ((x - 0.32).hypot(y + 0.24) * 4.5).clamp(0.0, 1.0);
+        let crater_b: f32 = ((x + 0.36).hypot(y - 0.28) * 5.0).clamp(0.0, 1.0);
+        let pits: f32 = (crater_a * crater_a - 1.0) * 0.38 + (crater_b * crater_b - 1.0) * 0.30;
+        (w1 * 0.52 + w2 + w3 + pits).clamp(-1.0, 1.0)
+    }
+
+    /// Bakes one `160x160` `2x2`-supersampled physically shaded sculpted boulder texture with glowing Greek runic fissures.
+    ///
+    /// # Arguments
+    ///
+    /// - `MountainZone` - Mountain zone palette and rock material preset.
+    ///
+    /// # Returns
+    ///
+    /// - `ImageBuffer` - Pre-baked `160x160` RGBA8 sculpted boulder sprite.
+    fn bake_boulder(zone: MountainZone) -> ImageBuffer {
+        let sz: usize = BOULDER_TEX_SIZE as usize;
+        let mut pixels: Vec<u8> = vec![0; sz * sz * 4];
+        let palette: [(f32, f32, f32); 4] = match zone {
+            MountainZone::TartarusFoothills => [
+                (0.28, 0.22, 0.21),
+                (0.08, 0.06, 0.07),
+                (1.00, 0.44, 0.16),
+                (1.00, 0.56, 0.18),
+            ],
+            MountainZone::ScorchedRidge => [
+                (0.48, 0.36, 0.25),
+                (0.14, 0.10, 0.08),
+                (1.00, 0.78, 0.36),
+                (1.00, 0.80, 0.32),
+            ],
+            MountainZone::CloudSpire => [
+                (0.76, 0.72, 0.65),
+                (0.24, 0.23, 0.28),
+                (1.00, 0.92, 0.58),
+                (1.00, 0.86, 0.34),
+            ],
+            MountainZone::OlympusThreshold => [
+                (0.26, 0.22, 0.36),
+                (0.07, 0.06, 0.12),
+                (0.96, 0.78, 1.00),
+                (1.00, 0.84, 0.38),
+            ],
+        };
+        let rock_base: (f32, f32, f32) = palette[0];
+        let rock_dark: (f32, f32, f32) = palette[1];
+        let rim_col: (f32, f32, f32) = palette[2];
+        let vein_col: (f32, f32, f32) = palette[3];
+        let seed: f32 = match zone {
+            MountainZone::TartarusFoothills => 0.7,
+            MountainZone::ScorchedRidge => 2.1,
+            MountainZone::CloudSpire => 3.4,
+            MountainZone::OlympusThreshold => 4.9,
+        };
+        let key_dir: (f32, f32, f32) = (-0.54, -0.58, 0.61);
+        let fill_dir: (f32, f32, f32) = (0.68, 0.46, 0.56);
+        for py in 0..sz {
+            for px in 0..sz {
+                let mut acc_r: f32 = 0.0;
+                let mut acc_g: f32 = 0.0;
+                let mut acc_b: f32 = 0.0;
+                let mut acc_a: f32 = 0.0;
+                for sy in [0.25_f32, 0.75] {
+                    for sx in [0.25_f32, 0.75] {
+                        let nx: f32 = ((px as f32 + sx) / sz as f32) * 2.0 - 1.0;
+                        let ny: f32 = ((py as f32 + sy) / sz as f32) * 2.0 - 1.0;
+                        let ang: f32 = ny.atan2(nx);
+                        let silhouette_wobble: f32 = (ang * 5.0 + seed).sin() * 0.022
+                            + (ang * 9.0 - seed * 1.4).cos() * 0.014;
+                        let edge_r: f32 = 0.91 + silhouette_wobble;
+                        let dist: f32 = nx.hypot(ny);
+                        let cov_a: f32 = Self::cov(dist - edge_r, 0.018);
+                        if cov_a <= 0.001 {
+                            continue;
+                        }
+                        let sx_n: f32 = (nx / edge_r).clamp(-1.0, 1.0);
+                        let sy_n: f32 = (ny / edge_r).clamp(-1.0, 1.0);
+                        let z_sq: f32 = (1.0 - sx_n * sx_n - sy_n * sy_n).max(0.0);
+                        let sz_n: f32 = z_sq.sqrt();
+                        let h0: f32 = Self::rock_height(sx_n, sy_n, sz_n, seed);
+                        let hx: f32 = Self::rock_height(sx_n + 0.03, sy_n, sz_n, seed);
+                        let hy: f32 = Self::rock_height(sx_n, sy_n + 0.03, sz_n, seed);
+                        let bump_x: f32 = (h0 - hx) * 4.2;
+                        let bump_y: f32 = (h0 - hy) * 4.2;
+                        let raw_nx: f32 = sx_n + bump_x;
+                        let raw_ny: f32 = sy_n + bump_y;
+                        let raw_nz: f32 = sz_n + 0.22;
+                        let inv_len: f32 = 1.0
+                            / (raw_nx * raw_nx + raw_ny * raw_ny + raw_nz * raw_nz)
+                                .sqrt()
+                                .max(1e-5);
+                        let fnx: f32 = raw_nx * inv_len;
+                        let fny: f32 = raw_ny * inv_len;
+                        let fnz: f32 = raw_nz * inv_len;
+                        let ndotl: f32 =
+                            (fnx * key_dir.0 + fny * key_dir.1 + fnz * key_dir.2).clamp(0.0, 1.0);
+                        let fill_l: f32 = (fnx * fill_dir.0 + fny * fill_dir.1 + fnz * fill_dir.2)
+                            .clamp(0.0, 1.0);
+                        let half_x: f32 = key_dir.0;
+                        let half_y: f32 = key_dir.1;
+                        let half_z: f32 = key_dir.2 + 1.0;
+                        let h_inv: f32 =
+                            1.0 / (half_x * half_x + half_y * half_y + half_z * half_z).sqrt();
+                        let spec_dot: f32 =
+                            (fnx * half_x * h_inv + fny * half_y * h_inv + fnz * half_z * h_inv)
+                                .clamp(0.0, 1.0);
+                        let spec: f32 = spec_dot.powi(18) * 0.58;
+                        let fresnel: f32 = (1.0 - sz_n).powi(3);
+                        let ao: f32 = (0.55 + h0 * 0.45).clamp(0.28, 1.0);
+                        let crack_wave: f32 = ((sx_n * 3.6 + sy_n * 2.4 + h0 * 0.9).sin()).abs();
+                        let ring_band: f32 = ((sx_n * 0.52 - sy_n * 0.85).abs() - 0.14).abs();
+                        let rune_tick: f32 = ((sx_n * 11.0 + sy_n * 7.0).cos() * 0.5 + 0.5).powi(3);
+                        let crack_glow: f32 =
+                            ((0.085 - crack_wave) / 0.085).clamp(0.0, 1.0).powi(2) * 0.85;
+                        let band_glow: f32 = ((0.036 - ring_band) / 0.036).clamp(0.0, 1.0)
+                            * (0.45 + rune_tick * 0.55);
+                        let emissive: f32 = (crack_glow + band_glow * 0.9).clamp(0.0, 1.0);
+                        let lit: f32 = (0.20 + ndotl * 0.86 + fill_l * 0.22) * ao;
+                        let mut cr: f32 = rock_dark.0 + (rock_base.0 - rock_dark.0) * lit;
+                        let mut cg: f32 = rock_dark.1 + (rock_base.1 - rock_dark.1) * lit;
+                        let mut cb: f32 = rock_dark.2 + (rock_base.2 - rock_dark.2) * lit;
+                        cr += rim_col.0 * (fresnel * 0.65 + spec * 0.85)
+                            + vein_col.0 * emissive * 0.85;
+                        cg += rim_col.1 * (fresnel * 0.65 + spec * 0.85)
+                            + vein_col.1 * emissive * 0.85;
+                        cb += rim_col.2 * (fresnel * 0.65 + spec * 0.85)
+                            + vein_col.2 * emissive * 0.85;
+                        acc_r += cr.clamp(0.0, 1.0) * cov_a;
+                        acc_g += cg.clamp(0.0, 1.0) * cov_a;
+                        acc_b += cb.clamp(0.0, 1.0) * cov_a;
+                        acc_a += cov_a;
+                    }
+                }
+                let final_a: f32 = (acc_a * 0.25).clamp(0.0, 1.0);
+                let base_idx: usize = (py * sz + px) * 4;
+                if final_a > 1e-4 {
+                    pixels[base_idx] = ((acc_r / acc_a).clamp(0.0, 1.0) * 255.0) as u8;
+                    pixels[base_idx + 1] = ((acc_g / acc_a).clamp(0.0, 1.0) * 255.0) as u8;
+                    pixels[base_idx + 2] = ((acc_b / acc_a).clamp(0.0, 1.0) * 255.0) as u8;
+                    pixels[base_idx + 3] = (final_a * 255.0) as u8;
+                }
+            }
+        }
+        ImageBuffer::new(BOULDER_TEX_SIZE, BOULDER_TEX_SIZE, pixels)
     }
 
     /// Evaluates the minimum signed distance to the foreground glyph geometry of an `IconKind`.
@@ -341,6 +557,14 @@ impl IconAtlas {
                     .min(shaft_r)
                     .min(plinth)
             }
+            IconKind::Absurdism => {
+                let v_star: f32 = (nx.abs() * 3.1 + ny.abs() * 0.72) - 0.44;
+                let h_star: f32 = (nx.abs() * 0.72 + ny.abs() * 3.1) - 0.44;
+                let d1: f32 = Self::sd_segment(pt, (-0.28, -0.28), (0.28, 0.28)) - 0.035;
+                let d2: f32 = Self::sd_segment(pt, (-0.28, 0.28), (0.28, -0.28)) - 0.035;
+                let core_ring: f32 = (nx.hypot(ny) - 0.18).abs() - 0.032;
+                v_star.min(h_star).min(d1).min(d2).min(core_ring)
+            }
             IconKind::Hedonism => {
                 let bowl_outer: f32 = nx.hypot((ny + 0.06) * 1.15) - 0.34;
                 let bowl_cut: f32 = -0.18 - ny;
@@ -351,7 +575,13 @@ impl IconAtlas {
                 let drop_gem: f32 = (nx.abs() * 1.2 + (ny + 0.38).abs()) - 0.11;
                 bowl.min(rim).min(stem).min(foot).min(drop_gem)
             }
-            IconKind::Utilitarianism => {
+            IconKind::Nihilism => {
+                let outer_ring: f32 = (nx.hypot(ny) - 0.36).abs() - 0.055;
+                let inner_cres: f32 = ((nx - 0.11).hypot(ny + 0.08) - 0.22).abs() - 0.035;
+                let slash: f32 = Self::sd_segment(pt, (-0.36, 0.36), (0.36, -0.36)) - 0.038;
+                outer_ring.min(inner_cres).min(slash)
+            }
+            IconKind::Pragmatism => {
                 let mast: f32 = Self::sd_round_box(pt, (0.0, 0.02), (0.042, 0.38), 0.02);
                 let base: f32 = Self::sd_round_box(pt, (0.0, 0.38), (0.26, 0.048), 0.024);
                 let beam: f32 = Self::sd_round_box(pt, (0.0, -0.24), (0.38, 0.038), 0.02);
@@ -365,14 +595,6 @@ impl IconAtlas {
                     .min(cord_r)
                     .min(pan_l)
                     .min(pan_r)
-            }
-            IconKind::Existentialism => {
-                let v_star: f32 = (nx.abs() * 3.1 + ny.abs() * 0.72) - 0.44;
-                let h_star: f32 = (nx.abs() * 0.72 + ny.abs() * 3.1) - 0.44;
-                let d1: f32 = Self::sd_segment(pt, (-0.28, -0.28), (0.28, 0.28)) - 0.035;
-                let d2: f32 = Self::sd_segment(pt, (-0.28, 0.28), (0.28, -0.28)) - 0.035;
-                let core_ring: f32 = (nx.hypot(ny) - 0.18).abs() - 0.032;
-                v_star.min(h_star).min(d1).min(d2).min(core_ring)
             }
             IconKind::SoundOn | IconKind::SoundOff => {
                 let body: f32 = Self::sd_round_box(pt, (-0.34, 0.0), (0.12, 0.16), 0.04);
@@ -401,125 +623,53 @@ impl IconAtlas {
                     horn.min(x1).min(x2)
                 }
             }
+            IconKind::Codex => {
+                let crown_base: f32 = Self::sd_round_box(pt, (0.0, 0.28), (0.40, 0.09), 0.03);
+                let p_l: f32 = Self::sd_segment(pt, (-0.38, 0.22), (-0.42, -0.24)) - 0.055;
+                let p_m: f32 = Self::sd_segment(pt, (0.0, 0.22), (0.0, -0.38)) - 0.06;
+                let p_r: f32 = Self::sd_segment(pt, (0.38, 0.22), (0.42, -0.24)) - 0.055;
+                let v1: f32 = Self::sd_segment(pt, (-0.42, -0.24), (-0.18, 0.04)) - 0.045;
+                let v2: f32 = Self::sd_segment(pt, (-0.18, 0.04), (0.0, -0.38)) - 0.045;
+                let v3: f32 = Self::sd_segment(pt, (0.0, -0.38), (0.18, 0.04)) - 0.045;
+                let v4: f32 = Self::sd_segment(pt, (0.18, 0.04), (0.42, -0.24)) - 0.045;
+                crown_base
+                    .min(p_l)
+                    .min(p_m)
+                    .min(p_r)
+                    .min(v1)
+                    .min(v2)
+                    .min(v3)
+                    .min(v4)
+            }
+            IconKind::Settings => {
+                let rad: f32 = nx.hypot(ny);
+                let ang: f32 = ny.atan2(nx);
+                let teeth: f32 = (ang * 6.0).cos().max(0.0) * 0.11;
+                let outer: f32 = rad - (0.36 + teeth);
+                let hole: f32 = 0.18 - rad;
+                outer.max(hole)
+            }
             IconKind::Guide => {
-                let page_l: f32 =
-                    (Self::sd_round_box(pt, (-0.23, 0.02), (0.23, 0.36), 0.05)).abs() - 0.042;
-                let page_r: f32 =
-                    (Self::sd_round_box(pt, (0.23, 0.02), (0.23, 0.36), 0.05)).abs() - 0.042;
-                let spine: f32 = Self::sd_segment(pt, (0.0, -0.32), (0.0, 0.38)) - 0.044;
-                let l1: f32 = Self::sd_segment(pt, (-0.34, -0.12), (-0.12, -0.12)) - 0.032;
-                let l2: f32 = Self::sd_segment(pt, (-0.34, 0.06), (-0.12, 0.06)) - 0.032;
-                let r1: f32 = Self::sd_segment(pt, (0.12, -0.12), (0.34, -0.12)) - 0.032;
-                let r2: f32 = Self::sd_segment(pt, (0.12, 0.06), (0.34, 0.06)) - 0.032;
-                page_l
-                    .min(page_r)
-                    .min(spine)
-                    .min(l1)
-                    .min(l2)
-                    .min(r1)
-                    .min(r2)
+                let q_cx: f32 = 0.0;
+                let q_cy: f32 = -0.18;
+                let dx: f32 = nx - q_cx;
+                let dy: f32 = ny - q_cy;
+                let ring_d: f32 = (dx.hypot(dy) - 0.22).abs() - 0.075;
+                let arc_cut: f32 = if dy > 0.02 && dx < 0.02 { 0.4 } else { ring_d };
+                let stem: f32 = Self::sd_segment(pt, (0.0, 0.04), (0.0, 0.16)) - 0.072;
+                let hook_join: f32 = Self::sd_segment(pt, (0.14, -0.02), (0.0, 0.06)) - 0.068;
+                let dot: f32 = nx.hypot(ny - 0.36) - 0.082;
+                arc_cut.min(stem).min(hook_join).min(dot)
             }
             IconKind::Pause => {
-                let bar_l: f32 = Self::sd_round_box(pt, (-0.20, 0.0), (0.095, 0.38), 0.05);
-                let bar_r: f32 = Self::sd_round_box(pt, (0.20, 0.0), (0.095, 0.38), 0.05);
+                let bar_l: f32 = Self::sd_round_box(pt, (-0.20, 0.0), (0.105, 0.36), 0.045);
+                let bar_r: f32 = Self::sd_round_box(pt, (0.20, 0.0), (0.105, 0.36), 0.045);
                 bar_l.min(bar_r)
             }
         }
     }
 
-    /// Returns the primary metallic/gemstone accent RGB tuple `(0.0..1.0)` and whether the icon has an ornate medallion base.
-    ///
-    /// # Arguments
-    ///
-    /// - `IconKind` - Target icon identifier.
-    ///
-    /// # Returns
-    ///
-    /// - `((f32, f32, f32), bool)` - `(accent_rgb, has_medallion_disc)`.
-    fn icon_palette(kind: IconKind) -> ((f32, f32, f32), bool) {
-        match kind {
-            IconKind::Essence => ((1.0, 0.85, 0.36), true),
-            IconKind::Labor => ((0.42, 0.88, 0.68), true),
-            IconKind::Capital => ((1.0, 0.80, 0.32), true),
-            IconKind::Credit => ((0.46, 0.78, 1.0), true),
-            IconKind::Algorithm => ((0.76, 0.54, 1.0), true),
-            IconKind::Stoicism => ((0.52, 0.80, 1.0), true),
-            IconKind::Hedonism => ((1.0, 0.52, 0.68), true),
-            IconKind::Utilitarianism => ((0.38, 0.92, 0.66), true),
-            IconKind::Existentialism => ((1.0, 0.82, 0.32), true),
-            IconKind::SoundOn => ((0.96, 0.91, 0.74), false),
-            IconKind::SoundOff => ((0.96, 0.52, 0.50), false),
-            IconKind::Guide => ((0.78, 0.89, 1.0), false),
-            IconKind::Pause => ((1.0, 0.86, 0.48), false),
-        }
-    }
-
-    /// Shades one normalized supersample `(nx, ny)` in `[-1.0, 1.0]` for the given `IconKind`.
-    ///
-    /// # Arguments
-    ///
-    /// - `IconKind` - Icon variant being baked.
-    /// - `(f32, f32)` - Normalized subpixel coordinate in `[-1.0, 1.0]`.
-    ///
-    /// # Returns
-    ///
-    /// - `(f32, f32, f32, f32)` - RGBA color sample in `[0.0, 1.0]`.
-    fn shade_sample(kind: IconKind, pt: (f32, f32)) -> (f32, f32, f32, f32) {
-        let (accent, has_disc): ((f32, f32, f32), bool) = Self::icon_palette(kind);
-        let aa: f32 = 1.35 / (ICON_TEX_SIZE as f32);
-        let mut out: (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0);
-        let rad: f32 = pt.0.hypot(pt.1);
-        if has_disc {
-            let disc_cov: f32 = Self::cov(rad - 0.91, aa);
-            if disc_cov > 0.0 {
-                let sheen: f32 = ((-pt.0 * 0.55 - pt.1 * 0.75) * 0.5 + 0.5).clamp(0.0, 1.0);
-                let core_glow: f32 = (1.0 - (rad / 0.90).clamp(0.0, 1.0)).powi(2);
-                let bg_r: f32 = 0.06 + accent.0 * core_glow * 0.24 + sheen * 0.07;
-                let bg_g: f32 = 0.08 + accent.1 * core_glow * 0.24 + sheen * 0.07;
-                let bg_b: f32 = 0.13 + accent.2 * core_glow * 0.26 + sheen * 0.08;
-                out = Self::blend_over(out, (bg_r, bg_g, bg_b), disc_cov * 0.96);
-            }
-            let outer_rim_sd: f32 = (rad - 0.88).abs() - 0.042;
-            let outer_rim_cov: f32 = Self::cov(outer_rim_sd, aa);
-            if outer_rim_cov > 0.0 {
-                let spec: f32 = ((-pt.0 * 0.6 - pt.1 * 0.8) * 0.5 + 0.5).clamp(0.0, 1.0);
-                let rim_col: (f32, f32, f32) = (
-                    (accent.0 * (0.65 + spec * 0.55)).min(1.0),
-                    (accent.1 * (0.65 + spec * 0.55)).min(1.0),
-                    (accent.2 * (0.65 + spec * 0.55)).min(1.0),
-                );
-                out = Self::blend_over(out, rim_col, outer_rim_cov);
-            }
-            let filigree_sd: f32 = (rad - 0.74).abs() - 0.015;
-            let filigree_cov: f32 = Self::cov(filigree_sd, aa);
-            if filigree_cov > 0.0 {
-                out = Self::blend_over(out, (1.0, 0.95, 0.82), filigree_cov * 0.36);
-            }
-        }
-        let sd_shadow: f32 = Self::glyph_sd(kind, (pt.0 - 0.035, pt.1 - 0.045));
-        let shadow_cov: f32 = Self::cov(sd_shadow, aa * 2.2);
-        if shadow_cov > 0.0 {
-            out = Self::blend_over(out, (0.01, 0.02, 0.05), shadow_cov * 0.52);
-        }
-        let sd: f32 = Self::glyph_sd(kind, pt);
-        let glow_cov: f32 = ((-sd.max(0.0) * 6.5).exp() * 0.36).clamp(0.0, 0.36);
-        if glow_cov > 0.01 && (!has_disc || rad < 0.86) {
-            out = Self::blend_over(out, accent, glow_cov);
-        }
-        let glyph_cov: f32 = Self::cov(sd, aa);
-        if glyph_cov > 0.0 {
-            let bevel: f32 = ((-pt.0 * 0.45 - pt.1 * 0.85) * 0.5 + 0.5).clamp(0.0, 1.0);
-            let fg_col: (f32, f32, f32) = (
-                (accent.0 * 0.72 + 0.28 * bevel + 0.14).min(1.0),
-                (accent.1 * 0.72 + 0.28 * bevel + 0.14).min(1.0),
-                (accent.2 * 0.72 + 0.28 * bevel + 0.14).min(1.0),
-            );
-            out = Self::blend_over(out, fg_col, glyph_cov);
-        }
-        out
-    }
-
-    /// Bakes one `64x64` RGBA8 `ImageBuffer` with `2x2` subpixel supersampling.
+    /// Bakes one `64x64` `2x2`-supersampled medallion or vector HUD control icon.
     ///
     /// # Arguments
     ///
@@ -527,43 +677,93 @@ impl IconAtlas {
     ///
     /// # Returns
     ///
-    /// - `ImageBuffer` - Anti-aliased `64x64` RGBA8 icon texture.
+    /// - `ImageBuffer` - Pre-baked RGBA8 image buffer.
     fn bake_icon(kind: IconKind) -> ImageBuffer {
-        let dim: usize = ICON_TEX_SIZE as usize;
-        let inv_dim: f32 = 1.0 / (ICON_TEX_SIZE as f32);
-        let mut bytes: Vec<u8> = Vec::with_capacity(dim * dim * 4);
-        let offsets: [f32; 2] = [0.25, 0.75];
-        for py in 0..dim {
-            for px in 0..dim {
-                let mut acc_r: f32 = 0.0;
-                let mut acc_g: f32 = 0.0;
-                let mut acc_b: f32 = 0.0;
-                let mut acc_a: f32 = 0.0;
-                for &oy in &offsets {
-                    for &ox in &offsets {
-                        let nx: f32 = ((px as f32 + ox) * inv_dim) * 2.0 - 1.0;
-                        let ny: f32 = ((py as f32 + oy) * inv_dim) * 2.0 - 1.0;
-                        let s: (f32, f32, f32, f32) = Self::shade_sample(kind, (nx, ny));
-                        acc_r += s.0 * s.3;
-                        acc_g += s.1 * s.3;
-                        acc_b += s.2 * s.3;
-                        acc_a += s.3;
+        let sz: usize = ICON_TEX_SIZE as usize;
+        let mut pixels: Vec<u8> = vec![0; sz * sz * 4];
+        let is_medallion: bool = !matches!(
+            kind,
+            IconKind::SoundOn
+                | IconKind::SoundOff
+                | IconKind::Codex
+                | IconKind::Settings
+                | IconKind::Guide
+                | IconKind::Pause
+        );
+        let accent: (f32, f32, f32) = match kind {
+            IconKind::Essence | IconKind::Absurdism | IconKind::Codex => (1.0, 0.84, 0.36),
+            IconKind::Labor | IconKind::Stoicism | IconKind::SoundOn => (0.48, 0.80, 1.0),
+            IconKind::Capital | IconKind::Pragmatism => (0.38, 0.92, 0.62),
+            IconKind::Credit | IconKind::Settings => (0.98, 0.82, 0.42),
+            IconKind::Algorithm | IconKind::Nihilism => (0.78, 0.56, 1.0),
+            IconKind::Hedonism => (1.0, 0.54, 0.72),
+            IconKind::SoundOff => (0.96, 0.46, 0.46),
+            IconKind::Guide | IconKind::Pause => (0.96, 0.92, 0.78),
+        };
+        let aa: f32 = 2.2 / sz as f32;
+        for py in 0..sz {
+            for px in 0..sz {
+                let mut acc: (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0);
+                for sy in [0.25_f32, 0.75] {
+                    for sx in [0.25_f32, 0.75] {
+                        let nx: f32 = ((px as f32 + sx) / sz as f32) * 2.0 - 1.0;
+                        let ny: f32 = ((py as f32 + sy) / sz as f32) * 2.0 - 1.0;
+                        let mut sample: (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0);
+                        if is_medallion {
+                            let rad: f32 = nx.hypot(ny);
+                            let disc_a: f32 = Self::cov(rad - 0.88, aa);
+                            if disc_a > 0.001 {
+                                let grad: f32 = (0.55 - ny * 0.38 - nx * 0.16).clamp(0.15, 1.0);
+                                let bg_col: (f32, f32, f32) = (
+                                    0.06 + accent.0 * 0.12 * grad,
+                                    0.08 + accent.1 * 0.12 * grad,
+                                    0.14 + accent.2 * 0.16 * grad,
+                                );
+                                sample = Self::blend_over(sample, bg_col, disc_a * 0.96);
+                            }
+                            let rim_sd: f32 = (rad - 0.85).abs() - 0.055;
+                            let rim_a: f32 = Self::cov(rim_sd, aa);
+                            if rim_a > 0.001 {
+                                let sheen: f32 = (0.62 - ny * 0.48 - nx * 0.22).clamp(0.25, 1.2);
+                                let rim_col: (f32, f32, f32) = (
+                                    (accent.0 * sheen).min(1.0),
+                                    (accent.1 * sheen).min(1.0),
+                                    (accent.2 * sheen).min(1.0),
+                                );
+                                sample = Self::blend_over(sample, rim_col, rim_a);
+                            }
+                        }
+                        let g_sd: f32 = Self::glyph_sd(kind, (nx, ny));
+                        let glow_a: f32 = Self::cov(g_sd - 0.06, aa * 3.0) * 0.36;
+                        if glow_a > 0.001 {
+                            sample = Self::blend_over(sample, accent, glow_a);
+                        }
+                        let glyph_a: f32 = Self::cov(g_sd, aa);
+                        if glyph_a > 0.001 {
+                            let hi: f32 = (0.88 - ny * 0.26 - nx * 0.14).clamp(0.55, 1.25);
+                            let fg: (f32, f32, f32) = (
+                                (accent.0 * 0.52 + 0.48 * hi).min(1.0),
+                                (accent.1 * 0.52 + 0.48 * hi).min(1.0),
+                                (accent.2 * 0.52 + 0.48 * hi).min(1.0),
+                            );
+                            sample = Self::blend_over(sample, fg, glyph_a);
+                        }
+                        acc.0 += sample.0 * sample.3;
+                        acc.1 += sample.1 * sample.3;
+                        acc.2 += sample.2 * sample.3;
+                        acc.3 += sample.3;
                     }
                 }
-                let avg_a: f32 = (acc_a * 0.25).clamp(0.0, 1.0);
-                let (ur, ug, ub): (u8, u8, u8) = if acc_a > 1e-5 {
-                    (
-                        ((acc_r / acc_a).clamp(0.0, 1.0) * 255.0).round() as u8,
-                        ((acc_g / acc_a).clamp(0.0, 1.0) * 255.0).round() as u8,
-                        ((acc_b / acc_a).clamp(0.0, 1.0) * 255.0).round() as u8,
-                    )
-                } else {
-                    (0, 0, 0)
-                };
-                let ua: u8 = (avg_a * 255.0).round() as u8;
-                bytes.extend_from_slice(&[ur, ug, ub, ua]);
+                let final_a: f32 = (acc.3 * 0.25).clamp(0.0, 1.0);
+                let base_idx: usize = (py * sz + px) * 4;
+                if final_a > 1e-4 {
+                    pixels[base_idx] = ((acc.0 / acc.3).clamp(0.0, 1.0) * 255.0) as u8;
+                    pixels[base_idx + 1] = ((acc.1 / acc.3).clamp(0.0, 1.0) * 255.0) as u8;
+                    pixels[base_idx + 2] = ((acc.2 / acc.3).clamp(0.0, 1.0) * 255.0) as u8;
+                    pixels[base_idx + 3] = (final_a * 255.0) as u8;
+                }
             }
         }
-        ImageBuffer::new(ICON_TEX_SIZE, ICON_TEX_SIZE, bytes)
+        ImageBuffer::new(ICON_TEX_SIZE, ICON_TEX_SIZE, pixels)
     }
 }

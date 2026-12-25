@@ -22,7 +22,7 @@ fn psychology_prd_crit_flow_and_push_your_luck_verified() {
     assert_eq!(flow.get_total_cashouts(), 1);
     let mut summit_hit: bool = false;
     for _ in 0..24 {
-        let out: PushOutcome = flow.push_stone(10.0, 0.5, School::Existentialism, false, true);
+        let out: PushOutcome = flow.push_stone(10.0, 0.5, School::Absurdism, false, true);
         if let PushOutcome::SummitJackpot {
             payout: jack,
             insight_awarded,
@@ -73,7 +73,7 @@ fn philosophy_schools_dilemmas_and_ascension_verified() {
     assert_eq!(pres.get_school(), School::Stoicism);
     assert_eq!(pres.pending_insight(500.0), 0);
     assert!(pres.pending_insight(ASCEND_THRESHOLD) >= 1);
-    pres.set_school(School::Existentialism);
+    pres.set_school(School::Absurdism);
     let gained: u64 = pres.perform_ascension(ASCEND_THRESHOLD * 4.0);
     assert!(gained >= 4);
     assert_eq!(pres.get_ascensions(), 1);
@@ -87,7 +87,7 @@ fn philosophy_schools_dilemmas_and_ascension_verified() {
         }
     }
     assert!(spawned);
-    assert!(pres.get_active_dilemma().is_some());
+    assert!(pres.try_get_active_dilemma().is_some());
 }
 
 #[test]
@@ -143,6 +143,19 @@ fn safe_area_mobile_layouts_and_supersampled_icon_atlas_verified() {
             .count();
         assert!(non_transparent > 120);
     }
+    for zone in MountainZone::all() {
+        let boulder_buf: ImageBuffer = atlas.boulder(zone);
+        assert_eq!(boulder_buf.get_width(), 160);
+        assert_eq!(boulder_buf.get_height(), 160);
+        let lit: usize = boulder_buf
+            .get_pixels()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px: &&[u8; 4]| px[3] > 64)
+            .count();
+        assert!(lit > 10_000);
+    }
     let portrait_insets: SafeAreaInsets = resolve_safe_insets(
         SafeAreaInsets::default(),
         MobilePreviewMode::Portrait,
@@ -186,7 +199,7 @@ fn headless_desktop_and_mobile_apps_render_visible_frames() {
         MobilePreviewMode::Landscape,
     ] {
         let config: AppConfig = SisyphusApp::build_config_with_mode(true, preview);
-        let app_res: Result<App, PlatformError> = App::headless(config);
+        let app_res: Result<App, PlatformError> = App::new(config);
         assert!(app_res.is_ok());
         if let Ok(mut app) = app_res {
             let safe_sig: Signal<SafeAreaInsets> = app.safe_area_signal();

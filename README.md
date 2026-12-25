@@ -21,13 +21,14 @@ _Tactile risk-reward loop · Live macroeconomic chart · Desktop, mobile, and We
 
 ## Overview
 
-EuvSisyphus blends behavioral psychology, macroeconomic market cycles, and classical philosophical schools into a tactile native Rust game powered by `euv`. It adapts across desktop, mobile portrait, mobile landscape, and WebAssembly browsers with live safe-area inset handling, swipe tab navigation, crisp pixel-aligned waveform charts, procedural VFX, and stereo synthesized audio.
+EuvSisyphus blends behavioral psychology, macroeconomic market cycles, and classical philosophy into a Steam-ready native Rust game powered by `euv`. Push the sculpted Fate Boulder across four atmospheric mountain zones (Tartarus Foothills, Scorched Ridge, Cloud Spire, Olympus Threshold) with stride-rhythm timing, stamina and grip management, Titan Surge overexertion, Desperate Catch rollbacks, live Long/Short market hedging, five switchable philosophical doctrines, ten paradox dilemmas, six Mythic Relics with seven emergent synergies, persistent atomic cross-platform saves, procedural VFX, and stereo synthesized audio.
 
 ```mermaid
 flowchart LR
     App["src/app & src/web"] --> Scene["src/scene: fixed-step loop"]
     Scene --> Core["psychology · economy · philosophy"]
-    Scene --> UI["src/ui: safe-area HUD & chart"]
+    Scene --> Save["src/persistence: atomic v2 store"]
+    Scene --> UI["src/ui: monumental HUD & overlays"]
     Scene --> FX["src/vfx & src/audio"]
     UI --> Euv["euv runtime"]
 ```
@@ -35,8 +36,6 @@ flowchart LR
 ---
 
 ## Quick Start
-
-Ensure the `euv` workspace is checked out alongside this repository at `../euv`.
 
 ```sh
 # Launch desktop window
@@ -48,9 +47,10 @@ cargo run --release -- --mobile
 # Launch mobile landscape preview
 cargo run --release -- --mobile-landscape
 
-# Run headless verification and tests
+# Run headless verification, unit tests, and release stress benchmark gate
 cargo run -- --headless
 cargo test -- --test-threads=1
+cargo test --release stress_ -- --test-threads=1 --nocapture
 ```
 
 Prebuilt installers and packages for Windows, macOS, Linux, Android (`.apk`), iOS Simulator (`.app`), and WebAssembly are published on the [Releases](https://github.com/vshengbro/euv-sisyphus/releases) page.
@@ -59,17 +59,18 @@ Prebuilt installers and packages for Windows, macOS, Linux, Android (`.apk`), iO
 
 ## Workspace Architecture
 
-| Path                     | Responsibility                                                               |
-| :----------------------- | :--------------------------------------------------------------------------- |
-| `src/app/`, `src/web/`   | Native, mobile bridge, and WebAssembly entrypoints with safe-area sync.      |
-| `src/psychology/`        | Flow-state pacing, resonance crits, risk-reward altitude, and milestones.    |
-| `src/economy/`           | Production factors, compounding balance, and market index cycles.            |
-| `src/philosophy/`        | Switchable schools, classical paradox dilemmas, and ascension multipliers.   |
-| `src/ui/`                | Safe-area responsive layout, icon atlas, pixel-snapped chart, and swipe HUD. |
-| `src/vfx/`, `src/audio/` | Procedural particles, flashes, and stereo synthesized audio.                 |
-| `src/scene/`             | Simulation loop, gesture/click routing, and frame snapshot rendering.        |
-| `scripts/ci/`            | Signed Android APK and iOS Simulator `.app` bundle builders.                 |
-| `tests/`                 | Simulation, economy, layout, and regression test suites.                     |
+| Path                     | Responsibility                                                                        |
+| :----------------------- | :------------------------------------------------------------------------------------ |
+| `src/app/`, `src/web/`   | Native, mobile bridge, and WebAssembly entrypoints with safe-area sync.               |
+| `src/psychology/`        | 4 mountain zones, stride rhythm, stamina/grip, Titan Surge, and rollbacks.            |
+| `src/economy/`           | Production factors, Long/Short market cycles, 6 relics, and 7 synergies.              |
+| `src/philosophy/`        | 5 doctrines, 10 dilemmas, 12 achievements, codex quotes, and Eternal Return.          |
+| `src/persistence/`       | Schema-v2 FNV-1a checksummed atomic saves, backup recovery, and settings.             |
+| `src/ui/`                | 4-zone atmospheric vistas, sculpted boulders, Codex/Settings/Pause modals.            |
+| `src/vfx/`, `src/audio/` | Zero-alloc particle/debris/lightning pools and stereo synthesized audio.              |
+| `src/scene/`             | Fixed-step simulation loop, gesture/key routing, auto-save, and rendering.            |
+| `scripts/ci/`            | Signed Android APK, iOS Simulator `.app`, and showcase artifact builders.             |
+| `tests/`                 | Unit tests (`game`, `mechanics`, `economy`, `philosophy`, `persistence`) + `stress/`. |
 
 ---
 

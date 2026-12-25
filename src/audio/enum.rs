@@ -21,6 +21,18 @@ pub(crate) enum SoundEvent {
     UiClick,
     /// Ascending harmonic fanfare when completing a Zeigarnik milestone.
     Milestone,
+    /// Bright harmonic octave bell on a rhythmic Perfect Stride push.
+    PerfectStride(u32),
+    /// Blazing supersaw ignition roar when triggering Titan Surge.
+    SurgeIgnite,
+    /// Urgent low-gong + gravel screech when a rollback Desperate Catch triggers.
+    RollbackAlarm,
+    /// Triumphant heroic brass chord on a Desperate Catch near-miss save.
+    NearMissSave,
+    /// Sweeping ethereal chord when crossing into a higher mountain zone.
+    ZoneAscend,
+    /// Shimmering anvil-forge chime when forging a mythic relic.
+    RelicUnlock,
 }
 
 /// Active synthesizer waveform algorithm for a polyphonic stereo voice.

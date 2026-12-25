@@ -6,7 +6,7 @@ impl SisyphusScene {
     ///
     /// # Arguments
     ///
-    /// - `bool` - Whether running in headless verification mode without OS audio.
+    /// - `bool` - Whether running in headless verification mode without OS audio or disk side effects.
     ///
     /// # Returns
     ///
@@ -19,13 +19,13 @@ impl SisyphusScene {
     ///
     /// # Arguments
     ///
-    /// - `bool` - Whether running in headless verification mode without OS audio.
+    /// - `bool` - Whether running in headless verification mode without OS audio or disk side effects.
     /// - `MobilePreviewMode` - Initial viewport form-factor and safe-area simulation profile.
     /// - `Option<Signal<SafeAreaInsets>>` - Optional live `App::safe_area_signal()` handle.
     ///
     /// # Returns
     ///
-    /// - `Self` - Initialized scene instance with pre-baked `64x64` procedural icon atlas.
+    /// - `Self` - Initialized scene instance with pre-baked art atlas and restored persistent save.
     pub fn create_with_mode(
         headless: bool,
         preview_mode: MobilePreviewMode,
@@ -43,24 +43,61 @@ impl SisyphusScene {
             .unwrap_or_default();
         let safe_insets: SafeAreaInsets =
             resolve_safe_insets(live_safe, preview_mode, init_w, init_h);
+        let mut save: SaveManager = if headless {
+            SaveManager::in_memory()
+        } else {
+            SaveManager::platform_default()
+        };
+        let mut settings: GameSettings = save.load_settings();
+        let (loaded_opt, _load_status): (Option<SaveSnapshot>, SaveLoadStatus) =
+            save.load_snapshot();
+        let (portfolio, market, flow, prestige): (
+            Portfolio,
+            MarketEngine,
+            FlowEngine,
+            PrestigeState,
+        ) = if let Some(snap) = loaded_opt {
+            settings = snap.get_settings();
+            (
+                snap.get_portfolio().clone(),
+                snap.get_market().clone(),
+                snap.get_flow().clone(),
+                snap.get_prestige().clone(),
+            )
+        } else {
+            (
+                Portfolio::create(),
+                MarketEngine::create(),
+                FlowEngine::create(),
+                PrestigeState::create(),
+            )
+        };
+        let mut vfx: VfxEngine = VfxEngine::create();
+        vfx.set_shake_enabled(settings.get_camera_shake());
+        vfx.set_quality_scale(settings.get_graphics_quality().particle_scale());
+        let sound: SoundEngine = SoundEngine::create(headless);
+        sound.apply_settings(settings.get_audio_volume(), settings.get_muted());
         Self {
             screen: UiScreen::Title,
             help_return: UiScreen::Title,
+            codex_tab: CodexTab::Relics,
             preview_mode,
             mobile_tab: MobileTab::Assets,
             safe_area_signal,
             safe_insets,
             icons: IconAtlas::create(),
-            portfolio: Portfolio::create(),
-            market: MarketEngine::create(),
-            flow: FlowEngine::create(),
-            prestige: PrestigeState::create(),
-            vfx: VfxEngine::create(),
-            sound: SoundEngine::create(headless),
-            muted: false,
+            save,
+            settings,
+            portfolio,
+            market,
+            flow,
+            prestige,
+            vfx,
+            sound,
             anim_time: 0.0,
             hitstop_secs: 0.0,
             passive_orb_accum: 0.0,
+            surge_vfx_accum: 0.0,
             vp_w: init_w,
             vp_h: init_h,
             pointer: Point::new(0.0, 0.0),
@@ -80,7 +117,7 @@ impl SisyphusScene {
     /// Synchronizes `safe_insets` from the live `App::safe_area_signal()` and active preview profile.
     fn refresh_safe_insets(&mut self) {
         let live_safe: SafeAreaInsets = self
-            .get_safe_area_signal()
+            .try_get_safe_area_signal()
             .map(|sig: Signal<SafeAreaInsets>| sig.get_untracked())
             .unwrap_or_default();
         let resolved: SafeAreaInsets = resolve_safe_insets(
@@ -90,6 +127,47 @@ impl SisyphusScene {
             self.get_vp_h(),
         );
         self.set_safe_insets(resolved);
+    }
+
+    /// Captures a complete serializable snapshot of the live game state.
+    ///
+    /// # Returns
+    ///
+    /// - `SaveSnapshot` - Current run, meta-progression, and settings snapshot.
+    pub fn build_save_snapshot(&self) -> SaveSnapshot {
+        SaveSnapshot {
+            portfolio: self.get_portfolio().clone(),
+            market: self.get_market().clone(),
+            flow: self.get_flow().clone(),
+            prestige: self.get_prestige().clone(),
+            settings: self.get_settings(),
+        }
+    }
+
+    /// Flushes the live game snapshot atomically to persistent storage.
+    ///
+    /// # Returns
+    ///
+    /// - `bool` - `true` when persistence succeeded.
+    pub fn persist_now(&mut self) -> bool {
+        let snap: SaveSnapshot = self.build_save_snapshot();
+        self.get_mut_save().save_snapshot(&snap)
+    }
+
+    /// Applies updated graphics, camera shake, and audio settings immediately to VFX, audio, and storage.
+    ///
+    /// # Arguments
+    ///
+    /// - `GameSettings` - New settings configuration.
+    fn apply_and_save_settings(&mut self, settings: GameSettings) {
+        self.set_settings(settings);
+        self.get_mut_vfx()
+            .set_shake_enabled(settings.get_camera_shake());
+        self.get_mut_vfx()
+            .set_quality_scale(settings.get_graphics_quality().particle_scale());
+        self.get_sound()
+            .apply_settings(settings.get_audio_volume(), settings.get_muted());
+        let _: bool = self.get_save().save_settings(&settings);
     }
 
     /// Synthesizes interleaved stereo 16-bit PCM samples from the live procedural soundscape and active voices.
@@ -168,15 +246,36 @@ impl SisyphusScene {
             .saturating_add(counts[3])
     }
 
-    /// Computes the combined passive Essence multiplier from school, prestige, and buffs.
+    /// Computes active fractional asset purchase discount from Pragmatism doctrine and Golden Compound synergy.
+    ///
+    /// # Returns
+    ///
+    /// - `f64` - Fractional asset discount in `[0.0, 0.27]`.
+    fn active_asset_discount(&self) -> f64 {
+        let school: School = self.get_prestige().get_school();
+        let mask: u16 = self.get_portfolio().get_relic_mask();
+        let mut disc: f64 = if school == School::Pragmatism {
+            0.12
+        } else {
+            0.0
+        };
+        if SynergyKind::GoldenCompound.is_active(school, mask) {
+            disc += 0.15;
+        }
+        disc
+    }
+
+    /// Computes the combined passive Essence multiplier from doctrine, relics, synergies, and buffs.
     ///
     /// # Returns
     ///
     /// - `(f64, f64)` - `(passive_multiplier, compound_bonus)`.
     fn passive_multipliers(&self) -> (f64, f64) {
         let pres: &PrestigeState = self.get_prestige();
-        let school_mult: f64 = if pres.get_school() == School::Utilitarianism {
-            1.4
+        let mask: u16 = self.get_portfolio().get_relic_mask();
+        let school: School = pres.get_school();
+        let school_mult: f64 = if school == School::Pragmatism {
+            1.45
         } else {
             1.0
         };
@@ -185,13 +284,23 @@ impl SisyphusScene {
         } else {
             1.0
         };
-        let compound_bonus: f64 = if pres.get_school() == School::Utilitarianism {
-            1.5
+        let ouro_mult: f64 = if self.get_portfolio().has_relic(RelicKind::OuroborosSeal) {
+            1.25
+        } else {
+            1.0
+        };
+        let ledger_syn: f64 = if SynergyKind::EternalLedger.is_active(school, mask) {
+            1.35
+        } else {
+            1.0
+        };
+        let compound_bonus: f64 = if school == School::Pragmatism {
+            1.55
         } else {
             1.0
         };
         (
-            pres.global_multiplier() * school_mult * zen_mult,
+            pres.global_multiplier() * school_mult * zen_mult * ouro_mult * ledger_syn,
             compound_bonus,
         )
     }
@@ -208,13 +317,38 @@ impl SisyphusScene {
         } else {
             1.0
         };
+        let ouro_mult: f64 = if self.get_portfolio().has_relic(RelicKind::OuroborosSeal) {
+            1.25
+        } else {
+            1.0
+        };
         BASE_PUSH_ESSENCE
             * self.get_portfolio().click_multiplier()
             * pres.global_multiplier()
             * active_mult
+            * ouro_mult
     }
 
-    /// Executes one Fate Crystal push with lightning, safe-area ledger homing orbs, hit-stop, and stereo FM audio.
+    /// Evaluates newly earned achievements and surfaces fanfare + toast when unlocked.
+    fn check_new_achievements(&mut self) {
+        let flow_ref: FlowEngine = self.get_flow().clone();
+        let port_ref: Portfolio = self.get_portfolio().clone();
+        let newly: Vec<AchievementId> = self
+            .get_mut_prestige()
+            .evaluate_achievements(&flow_ref, &port_ref);
+        if let Some(first) = newly.first() {
+            self.get_sound().play(SoundEvent::Milestone);
+            self.get_mut_vfx()
+                .trigger_flash(Color::rgba(255, 224, 110, 255), 0.24);
+            self.show_toast(format!(
+                "★ 成就解锁：{}（全局产出永久 +3%）",
+                first.title_zh()
+            ));
+            let _: bool = self.persist_now();
+        }
+    }
+
+    /// Executes one sculpted boulder push or Desperate Catch with full slope debris, stride rhythm, lightning, and stereo audio.
     ///
     /// # Arguments
     ///
@@ -227,28 +361,56 @@ impl SisyphusScene {
         let crit_bonus: f64 = self.get_portfolio().crit_bonus_mult();
         let school: School = self.get_prestige().get_school();
         let frenzy: bool = self.get_prestige().get_buff_frenzy_secs() > 0.0;
-        let outcome: PushOutcome = self
-            .get_mut_flow()
-            .push_stone(base_click, crit_bonus, school, frenzy, force_crit);
+        let relic_mask: u16 = self.get_portfolio().get_relic_mask();
+        let grip_shield: bool = self.get_prestige().get_buff_grip_shield_secs() > 0.0;
+        let outcome: PushOutcome = self.get_mut_flow().push_stone_with_bonuses(
+            base_click,
+            crit_bonus,
+            school,
+            [frenzy, force_crit, grip_shield],
+            relic_mask,
+        );
+        let zone_col: Color = self.get_flow().zone_at_altitude().accent_color();
         match outcome {
             PushOutcome::Climbed {
                 instant_gain,
                 pot_added,
                 is_crit,
                 crit_mult,
+                stride,
+                zone_changed,
             } => {
                 self.get_mut_portfolio().add_essence(instant_gain);
                 let combo: u32 = self.get_flow().get_combo();
+                let contact_y: f32 = oc.get_y() + lay.get_orb_radius() * 0.72;
+                self.get_mut_vfx().spawn_slope_debris(
+                    oc.get_x() - lay.get_orb_radius() * 0.45,
+                    contact_y,
+                    if is_crit { 9 } else { 4 },
+                    zone_col,
+                );
+                if let Some(new_zone) = zone_changed {
+                    self.get_sound().play(SoundEvent::ZoneAscend);
+                    self.get_mut_vfx().add_zoom_impulse(-0.06);
+                    self.get_mut_vfx()
+                        .trigger_flash(new_zone.accent_color(), 0.32);
+                    self.show_toast(format!(
+                        "踏入新山域：{} · {}",
+                        new_zone.name_zh(),
+                        new_zone.subtitle_zh()
+                    ));
+                }
                 if is_crit {
                     self.get_sound().play(SoundEvent::CritResonance);
-                    self.set_hitstop_secs(0.045);
-                    self.get_mut_vfx().add_trauma(0.66);
+                    self.set_hitstop_secs(0.042);
+                    self.get_mut_vfx().add_trauma(0.64);
+                    self.get_mut_vfx().add_zoom_impulse(0.09);
                     self.get_mut_vfx()
-                        .trigger_flash(Color::rgba(255, 218, 86, 255), 0.34);
+                        .trigger_flash(Color::rgba(255, 218, 86, 255), 0.32);
                     self.get_mut_vfx().spawn_burst(
                         oc.get_x(),
                         oc.get_y(),
-                        36,
+                        34,
                         Color::rgba(255, 224, 92, 255),
                         true,
                     );
@@ -272,37 +434,120 @@ impl SisyphusScene {
                     );
                     self.get_mut_vfx().spawn_float(
                         oc.get_x() - 68.0,
-                        oc.get_y() - 46.0,
+                        oc.get_y() - 48.0,
                         lbl,
-                        19.0,
+                        18.5,
                         Color::rgba(255, 240, 132, 255),
+                    );
+                } else if stride == StrideQuality::Perfect {
+                    let streak: u32 = self.get_flow().get_stride_streak();
+                    self.get_sound().play(SoundEvent::PerfectStride(streak));
+                    self.get_mut_vfx().add_trauma(0.32);
+                    self.get_mut_vfx().add_zoom_impulse(0.045);
+                    self.get_mut_vfx().spawn_burst(
+                        oc.get_x(),
+                        oc.get_y(),
+                        20,
+                        Color::rgba(255, 226, 102, 252),
+                        true,
+                    );
+                    self.get_mut_vfx().spawn_homing_orbs_to(
+                        oc,
+                        ledger_target,
+                        3,
+                        Color::rgba(255, 228, 118, 252),
+                    );
+                    self.get_mut_vfx().spawn_float(
+                        oc.get_x() - 46.0,
+                        oc.get_y() - 40.0,
+                        format!(
+                            "{} {}连 +{}",
+                            FLOAT_PERFECT_ZH,
+                            streak,
+                            format_num(instant_gain)
+                        ),
+                        16.0,
+                        Color::rgba(255, 238, 148, 255),
                     );
                 } else {
                     self.get_sound().play(SoundEvent::PushStone(combo));
-                    self.get_mut_vfx().add_trauma(0.22);
+                    self.get_mut_vfx().add_trauma(0.20);
                     let spark_col: Color = if self.get_flow().get_in_flow() {
                         Color::rgba(255, 214, 96, 248)
                     } else {
-                        Color::rgba(130, 212, 255, 245)
+                        zone_col
                     };
                     self.get_mut_vfx().spawn_burst(
                         oc.get_x(),
                         oc.get_y(),
-                        14,
+                        12,
                         spark_col,
                         combo.is_multiple_of(4),
                     );
                     self.get_mut_vfx()
                         .spawn_homing_orbs_to(oc, ledger_target, 2, spark_col);
-                    let lbl: String = format!("+{}", format_num(instant_gain));
                     self.get_mut_vfx().spawn_float(
                         oc.get_x() - 24.0,
                         oc.get_y() - 30.0,
-                        lbl,
-                        14.5,
+                        format!("+{}", format_num(instant_gain)),
+                        14.0,
                         Color::rgba(238, 248, 255, 250),
                     );
                 }
+            }
+            PushOutcome::RollbackTriggered { .. } => {
+                self.get_sound().play(SoundEvent::RollbackAlarm);
+                self.get_mut_vfx().add_trauma(0.75);
+                self.get_mut_vfx().add_zoom_impulse(0.08);
+                self.get_mut_vfx()
+                    .trigger_flash(Color::rgba(248, 62, 52, 255), 0.36);
+                self.get_mut_vfx().spawn_slope_debris(
+                    oc.get_x(),
+                    oc.get_y() + lay.get_orb_radius() * 0.65,
+                    14,
+                    Color::rgba(255, 118, 86, 255),
+                );
+                self.show_toast(TOAST_ROLLBACK_ALERT_ZH.to_string());
+            }
+            PushOutcome::DesperateCatchSaved {
+                salvaged_pot,
+                adrenaline_bonus,
+            } => {
+                self.get_mut_portfolio().add_essence(adrenaline_bonus);
+                self.get_sound().play(SoundEvent::NearMissSave);
+                self.set_hitstop_secs(0.055);
+                self.get_mut_vfx().add_trauma(0.72);
+                self.get_mut_vfx().add_zoom_impulse(-0.08);
+                self.get_mut_vfx()
+                    .trigger_flash(Color::rgba(116, 244, 178, 255), 0.42);
+                self.get_mut_vfx().spawn_burst(
+                    oc.get_x(),
+                    oc.get_y(),
+                    42,
+                    Color::rgba(118, 248, 182, 255),
+                    true,
+                );
+                self.get_mut_vfx().spawn_lightning(
+                    oc.get_x(),
+                    oc.get_y(),
+                    6,
+                    220.0,
+                    Color::rgba(132, 248, 192, 255),
+                );
+                self.get_mut_vfx().spawn_float(
+                    oc.get_x() - 48.0,
+                    oc.get_y() - 44.0,
+                    format!("{} 保住 {}", FLOAT_CATCH_ZH, format_num(salvaged_pot)),
+                    20.0,
+                    Color::rgba(138, 252, 194, 255),
+                );
+                self.show_toast(format!(
+                    "{} (保底 {} · 肾上腺 +{})",
+                    TOAST_CATCH_SAVED_ZH,
+                    format_num(salvaged_pot),
+                    format_num(adrenaline_bonus)
+                ));
+                self.check_new_achievements();
             }
             PushOutcome::SummitJackpot {
                 payout,
@@ -314,9 +559,13 @@ impl SisyphusScene {
                     .get_insight()
                     .saturating_add(insight_awarded);
                 self.get_mut_prestige().set_insight(next_ins);
+                if SynergyKind::SisyphusHappy.is_active(school, relic_mask) {
+                    self.get_mut_prestige().set_buff_flow_secs(10.0);
+                }
                 self.get_sound().play(SoundEvent::Ascend);
                 self.set_hitstop_secs(0.085);
                 self.get_mut_vfx().add_trauma(1.0);
+                self.get_mut_vfx().add_zoom_impulse(-0.11);
                 self.get_mut_vfx()
                     .trigger_flash(Color::rgba(255, 228, 112, 255), 0.62);
                 self.get_mut_vfx().spawn_burst(
@@ -340,7 +589,7 @@ impl SisyphusScene {
                     Color::rgba(255, 224, 88, 255),
                 );
                 self.get_mut_vfx().spawn_float(
-                    oc.get_x() - 56.0,
+                    oc.get_x() - 62.0,
                     oc.get_y() - 52.0,
                     FLOAT_SUMMIT_ZH.to_string(),
                     24.0,
@@ -352,40 +601,76 @@ impl SisyphusScene {
                     format_num(payout),
                     insight_awarded
                 ));
+                self.check_new_achievements();
+                let _: bool = self.persist_now();
             }
-            PushOutcome::EntropyCollapse { lost_pot } => {
-                self.get_sound().play(SoundEvent::Collapse);
-                self.set_hitstop_secs(0.075);
-                self.get_mut_vfx().add_trauma(0.96);
-                self.get_mut_vfx()
-                    .trigger_flash(Color::rgba(248, 56, 56, 255), 0.54);
-                self.get_mut_vfx().spawn_burst(
-                    oc.get_x(),
-                    oc.get_y(),
-                    48,
-                    Color::rgba(252, 78, 72, 255),
-                    true,
-                );
-                self.get_mut_vfx().spawn_lightning(
-                    oc.get_x(),
-                    oc.get_y(),
-                    6,
-                    230.0,
-                    Color::rgba(255, 84, 72, 255),
-                );
-                self.get_mut_vfx().spawn_float(
-                    oc.get_x() - 34.0,
-                    oc.get_y() - 38.0,
-                    FLOAT_COLLAPSE_ZH.to_string(),
-                    23.0,
-                    Color::rgba(255, 108, 108, 255),
-                );
-                self.show_toast(format!("{} (-{})", TOAST_COLLAPSE_ZH, format_num(lost_pot)));
+            PushOutcome::EntropyCollapse {
+                lost_pot,
+                tragic_resolve_gained,
+            } => {
+                self.handle_collapse_outcome(lost_pot, tragic_resolve_gained);
             }
         }
     }
 
-    /// Resolves the currently active philosophical dilemma card.
+    /// Processes a catastrophic tumble outcome, granting Tragic Resolve, Nihilist Insight, and seismic VFX.
+    ///
+    /// # Arguments
+    ///
+    /// - `f64` - Unbanked pot lost in the tumble.
+    /// - `u64` - Permanent Tragic Resolve earned.
+    fn handle_collapse_outcome(&mut self, lost_pot: f64, tragic_resolve_gained: u64) {
+        let lay: UiLayout = self.active_layout();
+        let oc: Point = lay.get_orb_center();
+        self.get_mut_prestige()
+            .record_tumble_resolve(tragic_resolve_gained);
+        if self.get_prestige().get_school() == School::Nihilism {
+            let next_ins: u64 = self.get_prestige().get_insight().saturating_add(1);
+            self.get_mut_prestige().set_insight(next_ins);
+        }
+        self.get_sound().play(SoundEvent::Collapse);
+        self.set_hitstop_secs(0.075);
+        self.get_mut_vfx().add_trauma(0.96);
+        self.get_mut_vfx().add_zoom_impulse(-0.10);
+        self.get_mut_vfx()
+            .trigger_flash(Color::rgba(248, 56, 56, 255), 0.52);
+        self.get_mut_vfx().spawn_burst(
+            oc.get_x(),
+            oc.get_y(),
+            48,
+            Color::rgba(252, 78, 72, 255),
+            true,
+        );
+        self.get_mut_vfx().spawn_slope_debris(
+            oc.get_x(),
+            oc.get_y() + lay.get_orb_radius() * 0.65,
+            18,
+            Color::rgba(232, 92, 72, 255),
+        );
+        self.get_mut_vfx().spawn_lightning(
+            oc.get_x(),
+            oc.get_y(),
+            6,
+            230.0,
+            Color::rgba(255, 84, 72, 255),
+        );
+        self.get_mut_vfx().spawn_float(
+            oc.get_x() - 42.0,
+            oc.get_y() - 38.0,
+            format!("{} +{}淬炼", FLOAT_COLLAPSE_ZH, tragic_resolve_gained),
+            21.0,
+            Color::rgba(255, 114, 114, 255),
+        );
+        self.show_toast(format!(
+            "{} (-{} · +{} 悲剧淬炼)",
+            TOAST_COLLAPSE_ZH,
+            format_num(lost_pot),
+            tragic_resolve_gained
+        ));
+        let _: bool = self.persist_now();
+    }
+
+    /// Resolves the currently active philosophical dilemma or mountain encounter card.
     ///
     /// # Arguments
     ///
@@ -417,7 +702,7 @@ impl SisyphusScene {
                 } else {
                     let next_ins: u64 = self.get_prestige().get_insight().saturating_add(1);
                     self.get_mut_prestige().set_insight(next_ins);
-                    self.get_mut_prestige().set_buff_flow_secs(12.0);
+                    self.get_mut_prestige().set_buff_flow_secs(14.0);
                     self.get_sound().play(SoundEvent::Ascend);
                     self.show_toast(TOAST_TROLLEY_B_ZH.to_string());
                 }
@@ -431,6 +716,7 @@ impl SisyphusScene {
                 } else {
                     let bonus: f64 = (self.get_portfolio().get_essence() * 0.15).max(30.0);
                     self.get_mut_portfolio().add_essence(bonus);
+                    self.get_mut_flow().set_stamina(MAX_GAUGE_VALUE);
                     self.get_sound().play(SoundEvent::CashOut);
                     self.show_toast(format!("{} (+{})", TOAST_EPICURUS_B_ZH, format_num(bonus)));
                 }
@@ -438,6 +724,7 @@ impl SisyphusScene {
             DilemmaKind::StoicControl => {
                 if choose_a {
                     self.get_mut_prestige().set_buff_market_lock_secs(30.0);
+                    self.get_mut_flow().set_grip(MAX_GAUGE_VALUE);
                     self.get_sound().play(SoundEvent::CashOut);
                     self.show_toast(TOAST_STOIC_A_ZH.to_string());
                 } else {
@@ -448,11 +735,15 @@ impl SisyphusScene {
             }
             DilemmaKind::Nietzsche => {
                 if choose_a {
+                    self.get_mut_flow().set_momentum(0.0);
                     let next_ins: u64 = self.get_prestige().get_insight().saturating_add(1);
                     self.get_mut_prestige().set_insight(next_ins);
+                    self.get_mut_prestige().record_tumble_resolve(2);
                     self.get_sound().play(SoundEvent::Ascend);
                     self.show_toast(TOAST_NIETZSCHE_A_ZH.to_string());
                 } else {
+                    self.get_mut_flow().set_momentum(1.0);
+                    self.get_mut_flow().set_stamina(MAX_GAUGE_VALUE);
                     self.execute_push(true);
                     self.show_toast(TOAST_NIETZSCHE_B_ZH.to_string());
                 }
@@ -460,20 +751,20 @@ impl SisyphusScene {
             DilemmaKind::PascalWager => {
                 if choose_a {
                     let roll: f64 = self.next_unit();
-                    if roll < 0.5 {
+                    if roll < 0.55 {
                         let cur: f64 = self.get_portfolio().get_essence().max(50.0);
                         self.get_mut_portfolio().add_essence(cur);
                         self.get_sound().play(SoundEvent::Ascend);
                         self.show_toast(format!("{} (+{})", TOAST_PASCAL_WIN_ZH, format_num(cur)));
                     } else {
-                        let _: f64 = self.get_mut_portfolio().spend_fraction(0.45);
+                        let _: f64 = self.get_mut_portfolio().spend_fraction(0.35);
                         let next_ins: u64 = self.get_prestige().get_insight().saturating_add(1);
                         self.get_mut_prestige().set_insight(next_ins);
                         self.get_sound().play(SoundEvent::Collapse);
                         self.show_toast(TOAST_PASCAL_LOSE_ZH.to_string());
                     }
                 } else {
-                    let reward: f64 = (self.get_passive_eps() * 12.0).max(40.0);
+                    let reward: f64 = (self.get_passive_eps() * 14.0).max(45.0);
                     self.get_mut_portfolio().add_essence(reward);
                     self.get_sound().play(SoundEvent::CashOut);
                     self.show_toast(format!("{} (+{})", TOAST_PASCAL_B_ZH, format_num(reward)));
@@ -486,8 +777,82 @@ impl SisyphusScene {
                     self.show_toast(TOAST_ZHUANGZI_A_ZH.to_string());
                 } else {
                     self.get_mut_prestige().set_buff_active_secs(20.0);
+                    self.get_mut_flow().set_grip(MAX_GAUGE_VALUE);
                     self.get_sound().play(SoundEvent::CritResonance);
                     self.show_toast(TOAST_ZHUANGZI_B_ZH.to_string());
+                }
+            }
+            DilemmaKind::GodsBargain => {
+                if choose_a {
+                    let next_alt: f32 = (self.get_flow().get_altitude() + 18.0).min(96.0);
+                    self.get_mut_flow().set_altitude(next_alt);
+                    self.get_mut_flow()
+                        .set_zone(MountainZone::from_altitude(next_alt));
+                    self.get_mut_prestige().set_buff_flow_secs(12.0);
+                    self.get_sound().play(SoundEvent::ZoneAscend);
+                    self.show_toast(TOAST_GODS_A_ZH.to_string());
+                } else {
+                    let next_m: f64 = self.get_prestige().get_permanent_yield_mult() * 1.08;
+                    self.get_mut_prestige().set_permanent_yield_mult(next_m);
+                    let bonus: f64 = (self.get_portfolio().get_essence() * 0.20).max(40.0);
+                    self.get_mut_portfolio().add_essence(bonus);
+                    self.get_sound().play(SoundEvent::CashOut);
+                    self.show_toast(format!("{} (+{})", TOAST_GODS_B_ZH, format_num(bonus)));
+                }
+            }
+            DilemmaKind::RockslideOmen => {
+                if choose_a {
+                    let next_pot: f64 = (self.get_flow().get_pending_pot() * 1.85).max(50.0);
+                    self.get_mut_flow().set_pending_pot(next_pot);
+                    let next_grip: f32 = (self.get_flow().get_grip() - 25.0).max(12.0);
+                    self.get_mut_flow().set_grip(next_grip);
+                    self.get_sound().play(SoundEvent::CritResonance);
+                    self.show_toast(TOAST_ROCKSLIDE_A_ZH.to_string());
+                } else {
+                    self.get_mut_flow().set_grip(MAX_GAUGE_VALUE);
+                    self.get_mut_flow().set_stamina(MAX_GAUGE_VALUE);
+                    self.get_mut_prestige().set_buff_grip_shield_secs(12.0);
+                    self.get_sound().play(SoundEvent::NearMissSave);
+                    self.show_toast(TOAST_ROCKSLIDE_B_ZH.to_string());
+                }
+            }
+            DilemmaKind::RivalEcho => {
+                if choose_a {
+                    self.get_mut_flow().set_surge_secs(7.0);
+                    self.get_mut_flow().set_in_flow(true);
+                    self.get_mut_flow().set_ever_flowed(true);
+                    self.get_sound().play(SoundEvent::SurgeIgnite);
+                    self.execute_push(true);
+                    self.show_toast(TOAST_RIVAL_A_ZH.to_string());
+                } else {
+                    let next_ins: u64 = self.get_prestige().get_insight().saturating_add(1);
+                    self.get_mut_prestige().set_insight(next_ins);
+                    let next_st: u32 = self.get_flow().get_stride_streak().saturating_add(5);
+                    self.get_mut_flow().set_stride_streak(next_st);
+                    if next_st > self.get_flow().get_best_stride_streak() {
+                        self.get_mut_flow().set_best_stride_streak(next_st);
+                    }
+                    self.get_sound().play(SoundEvent::PerfectStride(next_st));
+                    self.show_toast(TOAST_RIVAL_B_ZH.to_string());
+                }
+            }
+            DilemmaKind::ExistentialTemptation => {
+                if choose_a {
+                    let windfall: f64 = (self.get_passive_eps() * 25.0).max(120.0);
+                    self.get_mut_portfolio().add_essence(windfall);
+                    self.get_mut_flow().set_altitude(0.0);
+                    self.get_mut_flow()
+                        .set_zone(MountainZone::TartarusFoothills);
+                    self.get_mut_flow().set_pending_pot(0.0);
+                    self.get_sound().play(SoundEvent::CashOut);
+                    self.show_toast(format!("{} (+{})", TOAST_TEMPT_A_ZH, format_num(windfall)));
+                } else {
+                    let next_m: f64 = self.get_prestige().get_permanent_yield_mult() * 1.12;
+                    self.get_mut_prestige().set_permanent_yield_mult(next_m);
+                    let next_pot: f64 = (self.get_flow().get_pending_pot() * 2.0).max(60.0);
+                    self.get_mut_flow().set_pending_pot(next_pot);
+                    self.get_sound().play(SoundEvent::Ascend);
+                    self.show_toast(TOAST_TEMPT_B_ZH.to_string());
                 }
             }
         }
@@ -508,6 +873,7 @@ impl SisyphusScene {
             175.0,
             Color::rgba(255, 224, 120, 255),
         );
+        let _: bool = self.persist_now();
     }
 
     /// Applies an interactive UI, touch, or keyboard action to the active game state.
@@ -520,7 +886,8 @@ impl SisyphusScene {
         let oc: Point = lay.get_orb_center();
         let ledger_target: Point = lay.get_ledger_anchor();
         match action {
-            UiAction::StartGame => {
+            UiAction::ContinueOrStart => {
+                let had_save: bool = self.get_save().get_has_saved_run();
                 self.set_screen(UiScreen::Playing);
                 self.get_sound().play(SoundEvent::CashOut);
                 self.get_mut_vfx()
@@ -532,36 +899,128 @@ impl SisyphusScene {
                     Color::rgba(255, 218, 96, 255),
                     true,
                 );
+                self.show_toast(if had_save {
+                    TOAST_RESUMED_SAVE_ZH.to_string()
+                } else {
+                    TOAST_WELCOME_ZH.to_string()
+                });
+            }
+            UiAction::StartNewRun => {
+                self.get_mut_save().clear_run_save();
+                self.set_portfolio(Portfolio::create());
+                self.set_market(MarketEngine::create());
+                self.set_flow(FlowEngine::create());
+                self.set_prestige(PrestigeState::create());
+                self.set_screen(UiScreen::Playing);
+                self.get_sound().play(SoundEvent::Ascend);
+                self.get_mut_vfx()
+                    .trigger_flash(Color::rgba(255, 224, 116, 255), 0.34);
                 self.show_toast(TOAST_WELCOME_ZH.to_string());
+                let _: bool = self.persist_now();
             }
             UiAction::ResumeGame => {
                 self.set_screen(UiScreen::Playing);
                 self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::SaveNow => {
+                let _: bool = self.persist_now();
+                self.get_sound().play(SoundEvent::CashOut);
+                self.show_toast(TOAST_SAVED_OK_ZH.to_string());
             }
             UiAction::ToggleHelp => {
                 if self.get_screen() == UiScreen::Help {
                     let ret: UiScreen = self.get_help_return();
                     self.set_screen(ret);
                 } else {
-                    self.set_help_return(self.get_screen());
+                    let cur: UiScreen = self.get_screen();
+                    if matches!(cur, UiScreen::Title | UiScreen::Playing | UiScreen::Paused) {
+                        self.set_help_return(cur);
+                    }
                     self.set_screen(UiScreen::Help);
                 }
                 self.get_sound().play(SoundEvent::UiClick);
             }
+            UiAction::ToggleCodex => {
+                if self.get_screen() == UiScreen::Codex {
+                    let ret: UiScreen = self.get_help_return();
+                    self.set_screen(ret);
+                } else {
+                    let cur: UiScreen = self.get_screen();
+                    if matches!(cur, UiScreen::Title | UiScreen::Playing | UiScreen::Paused) {
+                        self.set_help_return(cur);
+                    }
+                    self.set_screen(UiScreen::Codex);
+                }
+                self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::SelectCodexTab(tab) => {
+                self.set_codex_tab(tab);
+                self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::ToggleSettings => {
+                if self.get_screen() == UiScreen::Settings {
+                    let ret: UiScreen = self.get_help_return();
+                    self.set_screen(ret);
+                } else {
+                    let cur: UiScreen = self.get_screen();
+                    if matches!(cur, UiScreen::Title | UiScreen::Playing | UiScreen::Paused) {
+                        self.set_help_return(cur);
+                    }
+                    self.set_screen(UiScreen::Settings);
+                }
+                self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::CycleGraphicsQuality => {
+                let mut s: GameSettings = self.get_settings();
+                s.set_graphics_quality(s.get_graphics_quality().next());
+                self.apply_and_save_settings(s);
+                self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::ToggleCameraShake => {
+                let mut s: GameSettings = self.get_settings();
+                s.set_camera_shake(!s.get_camera_shake());
+                self.apply_and_save_settings(s);
+                self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::CycleAudioVolume => {
+                let mut s: GameSettings = self.get_settings();
+                if s.get_muted() {
+                    s.set_muted(false);
+                    s.set_audio_volume(1.0);
+                } else if s.get_audio_volume() > 0.85 {
+                    s.set_audio_volume(0.65);
+                } else if s.get_audio_volume() > 0.45 {
+                    s.set_audio_volume(0.30);
+                } else {
+                    s.set_muted(true);
+                }
+                self.apply_and_save_settings(s);
+                self.get_sound().play(SoundEvent::UiClick);
+            }
+            UiAction::ToggleRhythmGuide => {
+                let mut s: GameSettings = self.get_settings();
+                s.set_rhythm_guide(!s.get_rhythm_guide());
+                self.apply_and_save_settings(s);
+                self.get_sound().play(SoundEvent::UiClick);
+            }
             UiAction::OpenPause => {
+                let _: bool = self.persist_now();
                 self.set_screen(UiScreen::Paused);
                 self.get_sound().play(SoundEvent::UiClick);
             }
             UiAction::ToggleMute => {
-                let muted: bool = self.get_sound().toggle_mute();
-                self.set_muted(muted);
-                self.show_toast(if muted {
+                let mut s: GameSettings = self.get_settings();
+                let next_muted: bool = !s.get_muted();
+                s.set_muted(next_muted);
+                self.apply_and_save_settings(s);
+                self.show_toast(if next_muted {
                     TOAST_MUTED_ZH.to_string()
                 } else {
                     TOAST_UNMUTED_ZH.to_string()
                 });
             }
             UiAction::ReturnTitle => {
+                let _: bool = self.persist_now();
                 self.set_screen(UiScreen::Title);
                 self.get_sound().play(SoundEvent::UiClick);
             }
@@ -573,6 +1032,25 @@ impl SisyphusScene {
             }
             UiAction::PushStone => {
                 self.execute_push(false);
+            }
+            UiAction::TriggerSurge => {
+                let school: School = self.get_prestige().get_school();
+                let hermes: bool = self.get_portfolio().has_relic(RelicKind::HermesSandals);
+                if self.get_mut_flow().activate_surge(school, hermes) {
+                    self.get_sound().play(SoundEvent::SurgeIgnite);
+                    self.get_mut_vfx().add_trauma(0.55);
+                    self.get_mut_vfx().add_zoom_impulse(0.12);
+                    self.get_mut_vfx()
+                        .trigger_flash(Color::rgba(255, 208, 72, 255), 0.34);
+                    self.get_mut_vfx().spawn_speed_lines(
+                        lay.get_center_panel(),
+                        16,
+                        Color::rgba(255, 224, 102, 245),
+                    );
+                    self.show_toast(TOAST_SURGE_ON_ZH.to_string());
+                } else {
+                    self.show_toast(TOAST_SURGE_LOCKED_ZH.to_string());
+                }
             }
             UiAction::CashOut => {
                 let school: School = self.get_prestige().get_school();
@@ -604,10 +1082,12 @@ impl SisyphusScene {
                         18.5,
                         Color::rgba(132, 252, 184, 255),
                     );
+                    let _: bool = self.persist_now();
                 }
             }
             UiAction::BuyAsset(kind) => {
-                if self.get_mut_portfolio().buy_asset(kind) {
+                let disc: f64 = self.active_asset_discount();
+                if self.get_mut_portfolio().buy_asset_with_discount(kind, disc) {
                     self.get_sound().play(SoundEvent::BuyAsset);
                     let btn: Rect = lay.get_asset_btns()[kind.index()];
                     let (bx, by): (f32, f32) = if btn.get_width() > 1.0 {
@@ -622,7 +1102,7 @@ impl SisyphusScene {
                     self.get_mut_vfx().spawn_burst(
                         bx,
                         by,
-                        18,
+                        16,
                         Color::rgba(104, 242, 168, 255),
                         true,
                     );
@@ -650,22 +1130,28 @@ impl SisyphusScene {
                     self.get_mut_vfx().spawn_burst(
                         bx,
                         by,
-                        16,
+                        14,
                         Color::rgba(116, 206, 255, 255),
                         true,
                     );
-                    self.show_toast(format!("建仓 {:.2} 金碎片 @ {:.1}", bought, price));
+                    self.show_toast(format!("做多建仓 {:.2} 金碎片 @ {:.1}", bought, price));
+                    self.check_new_achievements();
                 } else {
                     self.show_toast(TOAST_NO_FUNDS_ZH.to_string());
                 }
             }
             UiAction::SellShard => {
                 let price: f64 = self.get_market().get_price();
-                let arb_mult: f64 = if self.get_prestige().get_school() == School::Utilitarianism {
-                    1.35
+                let school: School = self.get_prestige().get_school();
+                let mask: u16 = self.get_portfolio().get_relic_mask();
+                let mut arb_mult: f64 = if school == School::Pragmatism {
+                    1.45
                 } else {
                     1.0
                 };
+                if SynergyKind::GoldenCompound.is_active(school, mask) {
+                    arb_mult *= 1.30;
+                }
                 let (proceeds, profit): (f64, f64) =
                     self.get_mut_portfolio().sell_all_shards(price, arb_mult);
                 if proceeds > 0.0 {
@@ -683,7 +1169,7 @@ impl SisyphusScene {
                     self.get_mut_vfx().spawn_burst(
                         origin.get_x(),
                         origin.get_y(),
-                        24,
+                        22,
                         Color::rgba(255, 218, 86, 255),
                         true,
                     );
@@ -698,12 +1184,57 @@ impl SisyphusScene {
                         format_num(proceeds),
                         profit
                     ));
+                    self.check_new_achievements();
                 } else {
                     self.show_toast(TOAST_NO_SHARDS_ZH.to_string());
                 }
             }
+            UiAction::ToggleShortHedge => {
+                let price: f64 = self.get_market().get_price();
+                if self.get_portfolio().get_short_stake() > 1e-4 {
+                    let school: School = self.get_prestige().get_school();
+                    let mask: u16 = self.get_portfolio().get_relic_mask();
+                    let mut bonus: f64 = if school == School::Nihilism {
+                        1.40
+                    } else {
+                        1.0
+                    };
+                    if SynergyKind::VoidAlchemy.is_active(school, mask) {
+                        bonus *= 1.50;
+                    }
+                    let (payout, net): (f64, f64) =
+                        self.get_mut_portfolio().close_short_hedge(price, bonus);
+                    self.get_sound().play(SoundEvent::CashOut);
+                    self.get_mut_vfx().add_trauma(0.34);
+                    self.get_mut_vfx().spawn_homing_orbs_to(
+                        oc,
+                        ledger_target,
+                        8,
+                        Color::rgba(208, 148, 255, 255),
+                    );
+                    self.show_toast(format!(
+                        "平空结算 {} (净盈亏 {:+.1})",
+                        format_num(payout),
+                        net
+                    ));
+                    self.check_new_achievements();
+                } else {
+                    let staked: f64 = self.get_mut_portfolio().open_short_hedge(price);
+                    if staked > 0.0 {
+                        self.get_sound().play(SoundEvent::MarketTrade);
+                        self.show_toast(format!(
+                            "已开立 {} 做空对冲 @ {:.1}（指数下跌获利）",
+                            format_num(staked),
+                            price
+                        ));
+                        self.check_new_achievements();
+                    } else {
+                        self.show_toast(TOAST_NO_FUNDS_ZH.to_string());
+                    }
+                }
+            }
             UiAction::SelectSchool(school) => {
-                self.get_mut_prestige().set_school(school);
+                self.get_mut_prestige().adopt_school(school);
                 self.get_sound().play(SoundEvent::MarketTrade);
                 self.get_mut_vfx()
                     .spawn_burst(oc.get_x(), oc.get_y(), 16, school.color(), true);
@@ -712,19 +1243,57 @@ impl SisyphusScene {
                     school.name_zh(),
                     school.desc_zh()
                 ));
+                self.check_new_achievements();
+            }
+            UiAction::ForgeRelic(relic) => {
+                if self.get_portfolio().has_relic(relic) {
+                    self.show_toast(TOAST_RELIC_ALREADY_ZH.to_string());
+                    return;
+                }
+                let cost: u64 = relic.insight_cost();
+                let cur_ins: u64 = self.get_prestige().get_insight();
+                if cur_ins < cost {
+                    self.show_toast(TOAST_RELIC_NO_INSIGHT_ZH.to_string());
+                    return;
+                }
+                self.get_mut_prestige().set_insight(cur_ins - cost);
+                let _: bool = self.get_mut_portfolio().unlock_relic(relic);
+                self.get_sound().play(SoundEvent::RelicUnlock);
+                self.get_mut_vfx().trigger_flash(relic.color(), 0.36);
+                self.show_toast(format!(
+                    "★ 锻造圣物：{} · {}",
+                    relic.name_zh(),
+                    relic.desc_zh()
+                ));
+                self.check_new_achievements();
+                let _: bool = self.persist_now();
             }
             UiAction::ChooseDilemma(choose_a) => {
                 self.resolve_dilemma(choose_a);
             }
             UiAction::Ascend => {
                 let run_ess: f64 = self.get_portfolio().get_run_essence();
+                let run_school: School = self.get_prestige().get_school();
+                let run_summits: u32 = self.get_flow().get_total_summits();
+                let run_saves: u32 = self.get_flow().get_total_near_miss_saves();
+                let run_secs: f32 = self.get_prestige().get_run_play_secs();
                 let gained: u64 = self.get_mut_prestige().perform_ascension(run_ess);
                 if gained > 0 {
-                    self.get_mut_portfolio().reset_for_ascension();
+                    let asc_num: u32 = self.get_prestige().get_ascensions();
+                    self.get_mut_prestige().record_run_history(RunRecord {
+                        ascension_num: asc_num,
+                        school: run_school,
+                        run_essence: run_ess,
+                        summits: run_summits,
+                        near_misses: run_saves,
+                        play_secs: run_secs,
+                    });
+                    self.get_mut_portfolio().reset_for_ascension_with_relics();
                     self.get_mut_flow().reset_for_ascension();
                     self.get_sound().play(SoundEvent::Ascend);
                     self.set_hitstop_secs(0.095);
                     self.get_mut_vfx().add_trauma(1.0);
+                    self.get_mut_vfx().add_zoom_impulse(-0.12);
                     self.get_mut_vfx()
                         .trigger_flash(Color::rgba(255, 234, 136, 255), 0.72);
                     self.get_mut_vfx().spawn_burst(
@@ -742,10 +1311,13 @@ impl SisyphusScene {
                         Color::rgba(255, 238, 148, 255),
                     );
                     self.show_toast(format!(
-                        "永恒轮回完成！获得 +{} 顿悟 (全局倍率 x{:.2})",
+                        "永恒轮回 #{} 完成！获得 +{} 顿悟 (全局倍率 x{:.2})",
+                        asc_num,
                         gained,
                         self.get_prestige().global_multiplier()
                     ));
+                    self.check_new_achievements();
+                    let _: bool = self.persist_now();
                 } else {
                     self.show_toast(TOAST_ASCEND_LOCKED_ZH.to_string());
                 }
@@ -753,7 +1325,7 @@ impl SisyphusScene {
         }
     }
 
-    /// Polls keyboard shortcuts for the currently active screen, including `[Tab]` mobile-drawer cycling.
+    /// Polls keyboard shortcuts for the currently active screen across desktop and WebAssembly.
     ///
     /// # Arguments
     ///
@@ -770,13 +1342,21 @@ impl SisyphusScene {
                 UiScreen::Playing => Some(UiAction::OpenPause),
                 UiScreen::Paused => Some(UiAction::ResumeGame),
                 UiScreen::Help => Some(UiAction::ToggleHelp),
+                UiScreen::Codex => Some(UiAction::ToggleCodex),
+                UiScreen::Settings => Some(UiAction::ToggleSettings),
             };
         }
         if screen == UiScreen::Title {
             if input.is_key_just_pressed(KeyCode::Space)
                 || input.is_key_just_pressed(KeyCode::Enter)
             {
-                return Some(UiAction::StartGame);
+                return Some(UiAction::ContinueOrStart);
+            }
+            if Self::key_just_ch(input, 'x') {
+                return Some(UiAction::ToggleCodex);
+            }
+            if Self::key_just_ch(input, 'o') {
+                return Some(UiAction::ToggleSettings);
             }
             if Self::key_just_ch(input, 'h') {
                 return Some(UiAction::ToggleHelp);
@@ -789,13 +1369,25 @@ impl SisyphusScene {
             }
             return None;
         }
+        if screen == UiScreen::Codex {
+            if Self::key_just_ch(input, 'x') {
+                return Some(UiAction::ToggleCodex);
+            }
+            return None;
+        }
+        if screen == UiScreen::Settings {
+            if Self::key_just_ch(input, 'o') {
+                return Some(UiAction::ToggleSettings);
+            }
+            return None;
+        }
         if screen == UiScreen::Paused {
             return None;
         }
         if input.is_key_just_pressed(KeyCode::Tab) {
             return Some(UiAction::SelectMobileTab(self.get_mobile_tab().next()));
         }
-        if self.get_prestige().get_active_dilemma().is_some() {
+        if self.get_prestige().try_get_active_dilemma().is_some() {
             if Self::key_just_ch(input, 'q') {
                 return Some(UiAction::ChooseDilemma(true));
             }
@@ -805,6 +1397,9 @@ impl SisyphusScene {
         }
         if input.is_key_just_pressed(KeyCode::Space) {
             return Some(UiAction::PushStone);
+        }
+        if Self::key_just_ch(input, 'f') {
+            return Some(UiAction::TriggerSurge);
         }
         if Self::key_just_ch(input, 'c') {
             return Some(UiAction::CashOut);
@@ -827,8 +1422,17 @@ impl SisyphusScene {
         if Self::key_just_ch(input, 's') {
             return Some(UiAction::SellShard);
         }
+        if Self::key_just_ch(input, 'v') {
+            return Some(UiAction::ToggleShortHedge);
+        }
         if Self::key_just_ch(input, 'a') {
             return Some(UiAction::Ascend);
+        }
+        if Self::key_just_ch(input, 'x') {
+            return Some(UiAction::ToggleCodex);
+        }
+        if Self::key_just_ch(input, 'o') {
+            return Some(UiAction::ToggleSettings);
         }
         if Self::key_just_ch(input, 'm') {
             return Some(UiAction::ToggleMute);
@@ -842,7 +1446,7 @@ impl SisyphusScene {
 
 /// Implements [`GameScene`] for [`SisyphusScene`].
 impl GameScene for SisyphusScene {
-    /// Advances economics, psychology, philosophy, hit-stop, VFX, adaptive soundscape, and safe-area touch/pointer handling.
+    /// Advances economics, psychology, slope physics, rollbacks, auto-save, hit-stop, VFX, audio, and touch/pointer input.
     ///
     /// # Arguments
     ///
@@ -887,19 +1491,30 @@ impl GameScene for SisyphusScene {
                 self.set_swipe_active(false);
             }
             if !swipe_consumed {
-                let has_dilemma: bool = self.get_prestige().get_active_dilemma().is_some();
+                let has_dilemma: bool = self.get_prestige().try_get_active_dilemma().is_some();
+                let has_save: bool = self.get_save().get_has_saved_run();
                 if let Some(action) = poll_ui_click(
                     input,
                     (self.get_vp_w(), self.get_vp_h()),
                     self.get_safe_insets(),
-                    (self.get_screen(), self.get_mobile_tab(), has_dilemma),
+                    (
+                        self.get_screen(),
+                        self.get_mobile_tab(),
+                        self.get_codex_tab(),
+                        has_dilemma,
+                        has_save,
+                    ),
                 ) {
                     self.apply_action(action);
                 }
             }
         }
         let is_playing: bool = self.get_screen() == UiScreen::Playing;
-        let danger_norm: f32 = ((self.get_flow().get_altitude() - 50.0) / 50.0).clamp(0.0, 1.0);
+        let danger_norm: f32 = if self.get_flow().get_rollback_active() {
+            1.0
+        } else {
+            ((self.get_flow().get_altitude() - 50.0) / 50.0).clamp(0.0, 1.0)
+        };
         self.get_sound().sync_ambience(
             is_playing,
             self.get_flow().get_momentum(),
@@ -915,6 +1530,17 @@ impl GameScene for SisyphusScene {
         self.get_mut_vfx().update(safe_dt);
         if !is_playing {
             return;
+        }
+        if self.get_flow().get_surge_secs() > 0.0 {
+            let next_sv: f32 = self.get_surge_vfx_accum() + safe_dt;
+            if next_sv >= 0.09 {
+                self.set_surge_vfx_accum(0.0);
+                let arena: Rect = self.active_layout().get_center_panel();
+                self.get_mut_vfx()
+                    .spawn_speed_lines(arena, 5, Color::rgba(255, 224, 108, 220));
+            } else {
+                self.set_surge_vfx_accum(next_sv);
+            }
         }
         let (spawned, pullback_fired): (bool, bool) = self.get_mut_prestige().tick(safe_dt);
         if spawned {
@@ -935,7 +1561,16 @@ impl GameScene for SisyphusScene {
         self.get_mut_market().update(safe_dt, locked, chaos);
         let school: School = self.get_prestige().get_school();
         let forced_flow: bool = self.get_prestige().get_buff_flow_secs() > 0.0;
-        self.get_mut_flow().tick(safe_dt, school, forced_flow);
+        let relic_mask: u16 = self.get_portfolio().get_relic_mask();
+        if let Some(PushOutcome::EntropyCollapse {
+            lost_pot,
+            tragic_resolve_gained,
+        }) = self
+            .get_mut_flow()
+            .tick_with_relics(safe_dt, school, forced_flow, relic_mask)
+        {
+            self.handle_collapse_outcome(lost_pot, tragic_resolve_gained);
+        }
         let (passive_mult, compound_bonus): (f64, f64) = self.passive_multipliers();
         let price: f64 = self.get_market().get_price();
         let eps: f64 =
@@ -977,6 +1612,14 @@ impl GameScene for SisyphusScene {
             self.get_mut_vfx()
                 .trigger_flash(Color::rgba(255, 224, 106, 255), 0.24);
             self.show_toast(format!("里程碑达成：{} (+{})", ms_label, format_num(bonus)));
+            self.check_new_achievements();
+        }
+        let next_auto: f32 = self.get_save().get_autosave_accum() + safe_dt;
+        if next_auto >= AUTOSAVE_INTERVAL_SECS {
+            self.get_mut_save().set_autosave_accum(0.0);
+            let _: bool = self.persist_now();
+        } else {
+            self.get_mut_save().set_autosave_accum(next_auto);
         }
     }
 
@@ -993,7 +1636,7 @@ impl GameScene for SisyphusScene {
         }
     }
 
-    /// Renders the edge-to-edge cosmos backdrop, safe-area-bounded responsive HUD, and high-impact VFX.
+    /// Renders the monumental 4-zone atmospheric backdrop, safe-area-bounded HUD, and pooled high-impact VFX.
     ///
     /// # Arguments
     ///
@@ -1006,26 +1649,39 @@ impl GameScene for SisyphusScene {
         self.set_vp_w(vp_w);
         self.set_vp_h(vp_h);
         self.refresh_safe_insets();
+        let in_flow_or_surge: bool =
+            self.get_flow().get_in_flow() || self.get_flow().get_surge_secs() > 0.0;
+        let bg_altitude: f32 =
+            if self.get_screen() == UiScreen::Title && !self.get_save().get_has_saved_run() {
+                42.0
+            } else {
+                self.get_flow().get_altitude()
+            };
         draw_backdrop(
             ctx,
-            vp_w,
-            vp_h,
+            Size::new(vp_w, vp_h),
             self.get_anim_time(),
-            self.get_flow().get_in_flow(),
-            self.get_flow().get_altitude(),
+            in_flow_or_surge,
+            bg_altitude,
+            self.get_flow().get_weather(),
+            self.get_settings().get_graphics_quality(),
         );
         let shake: (f32, f32) = self.get_vfx().shake_offset();
         let view: HudView<'_> = HudView {
             screen: self.get_screen(),
             help_return: self.get_help_return(),
+            codex_tab: self.get_codex_tab(),
+            has_saved_run: self.get_save().get_has_saved_run(),
             safe_insets: self.get_safe_insets(),
             mobile_tab: self.get_mobile_tab(),
+            settings: self.get_settings(),
             pointer: self.get_pointer(),
             anim_time: self.get_anim_time(),
             fps: self.get_fps(),
-            muted: self.get_muted(),
             passive_eps: self.get_passive_eps(),
+            asset_discount: self.active_asset_discount(),
             impact_kick: self.get_vfx().get_impact_kick(),
+            camera_zoom: self.get_vfx().get_camera_zoom_impulse(),
             ledger_pulse: self.get_vfx().get_ledger_pulse(),
             milestone_label: self.get_milestone_label(),
             milestone_frac: self.get_milestone_frac(),
@@ -1039,5 +1695,6 @@ impl GameScene for SisyphusScene {
         };
         draw_hud_view(ctx, vp_w, vp_h, shake, &view);
         self.get_vfx().render(ctx);
+        draw_hud_overlays(ctx, vp_w, vp_h, &view);
     }
 }

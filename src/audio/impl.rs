@@ -11,6 +11,7 @@ impl MixerState {
         Self {
             voices: Vec::with_capacity(64),
             muted: false,
+            master_volume: 0.85,
             seed: MIXER_INIT_SEED,
             active_play: false,
             intensity: 0.0,
@@ -407,6 +408,184 @@ impl MixerState {
                     rng: rseed,
                 });
             }
+            SoundEvent::PerfectStride(streak) => {
+                let idx: usize = (streak as usize + 2).min(PENTATONIC_SCALE.len() - 1);
+                let freq: f32 = PENTATONIC_SCALE[idx] * jitter;
+                self.push_voice(Voice {
+                    kind: VoiceKind::SubDrop,
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.16,
+                    freq: 72.0,
+                    gain: 0.42,
+                    pan: 0.0,
+                    rng: rseed,
+                });
+                self.push_voice(Voice {
+                    kind: VoiceKind::FmBell {
+                        mod_ratio: 2.0,
+                        mod_index: 3.2,
+                    },
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.42,
+                    freq: freq * 1.5,
+                    gain: 0.28,
+                    pan: -0.35,
+                    rng: rseed ^ 0x41,
+                });
+                self.push_voice(Voice {
+                    kind: VoiceKind::FmBell {
+                        mod_ratio: 3.0,
+                        mod_index: 2.4,
+                    },
+                    delay: 0.025,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.38,
+                    freq: freq * 2.0,
+                    gain: 0.20,
+                    pan: 0.35,
+                    rng: rseed ^ 0x82,
+                });
+            }
+            SoundEvent::SurgeIgnite => {
+                self.push_voice(Voice {
+                    kind: VoiceKind::SubDrop,
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.48,
+                    freq: 54.0,
+                    gain: 0.62,
+                    pan: 0.0,
+                    rng: rseed,
+                });
+                for (i, freq) in [220.0_f32, 329.63, 440.0, 659.25].into_iter().enumerate() {
+                    self.push_voice(Voice {
+                        kind: VoiceKind::SuperSaw,
+                        delay: (i as f32) * 0.028,
+                        phase: 0.0,
+                        aux_phase: 0.0,
+                        age: 0.0,
+                        duration: 0.72,
+                        freq: freq * jitter,
+                        gain: 0.19,
+                        pan: ((i as f32) - 1.5) * 0.45,
+                        rng: rseed.wrapping_add(i as u32 * 67),
+                    });
+                }
+            }
+            SoundEvent::RollbackAlarm => {
+                self.push_voice(Voice {
+                    kind: VoiceKind::Rumble { lp: 0.0 },
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.65,
+                    freq: 92.0,
+                    gain: 0.48,
+                    pan: -0.3,
+                    rng: rseed,
+                });
+                self.push_voice(Voice {
+                    kind: VoiceKind::Gong,
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.75,
+                    freq: 185.0,
+                    gain: 0.34,
+                    pan: 0.3,
+                    rng: rseed ^ 0x333,
+                });
+            }
+            SoundEvent::NearMissSave => {
+                self.push_voice(Voice {
+                    kind: VoiceKind::SubDrop,
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 0.30,
+                    freq: 68.0,
+                    gain: 0.52,
+                    pan: 0.0,
+                    rng: rseed,
+                });
+                for (i, freq) in [392.0_f32, 523.25, 659.25, 1046.5].into_iter().enumerate() {
+                    self.push_voice(Voice {
+                        kind: VoiceKind::FmBell {
+                            mod_ratio: 2.0,
+                            mod_index: 3.4,
+                        },
+                        delay: (i as f32) * 0.032,
+                        phase: 0.0,
+                        aux_phase: 0.0,
+                        age: 0.0,
+                        duration: 0.68,
+                        freq,
+                        gain: 0.24,
+                        pan: ((i as f32) - 1.5) * 0.42,
+                        rng: rseed.wrapping_add(i as u32 * 101),
+                    });
+                }
+            }
+            SoundEvent::ZoneAscend => {
+                for (i, freq) in [261.63_f32, 392.0, 523.25, 783.99].into_iter().enumerate() {
+                    self.push_voice(Voice {
+                        kind: VoiceKind::SuperSaw,
+                        delay: (i as f32) * 0.055,
+                        phase: 0.0,
+                        aux_phase: 0.0,
+                        age: 0.0,
+                        duration: 0.90,
+                        freq,
+                        gain: 0.16,
+                        pan: ((i as f32) - 1.5) * 0.38,
+                        rng: rseed.wrapping_add(i as u32 * 149),
+                    });
+                }
+            }
+            SoundEvent::RelicUnlock => {
+                self.push_voice(Voice {
+                    kind: VoiceKind::Gong,
+                    delay: 0.0,
+                    phase: 0.0,
+                    aux_phase: 0.0,
+                    age: 0.0,
+                    duration: 1.05,
+                    freq: 293.66,
+                    gain: 0.34,
+                    pan: 0.0,
+                    rng: rseed,
+                });
+                for (i, freq) in [587.33_f32, 880.0, 1174.66].into_iter().enumerate() {
+                    self.push_voice(Voice {
+                        kind: VoiceKind::FmBell {
+                            mod_ratio: 2.5,
+                            mod_index: 3.0,
+                        },
+                        delay: (i as f32) * 0.045,
+                        phase: 0.0,
+                        aux_phase: 0.0,
+                        age: 0.0,
+                        duration: 0.85,
+                        freq,
+                        gain: 0.22,
+                        pan: ((i as f32) - 1.0) * 0.45,
+                        rng: rseed.wrapping_add(i as u32 * 73),
+                    });
+                }
+            }
         }
     }
 
@@ -569,8 +748,9 @@ impl MixerState {
             self.get_mut_allpass_l()[ap_idx] = wet_in_l + wet_l * 0.5;
             self.get_mut_allpass_r()[ap_idx] = wet_in_r + wet_r * 0.5;
             self.set_allpass_idx((ap_idx + 1) % REVERB_ALLPASS_LEN);
-            let out_l: f32 = ((dry_l + wet_l) * 1.12).tanh();
-            let out_r: f32 = ((dry_r + wet_r) * 1.12).tanh();
+            let gain_scale: f32 = self.get_master_volume().clamp(0.0, 1.0);
+            let out_l: f32 = ((dry_l + wet_l) * 1.12 * gain_scale).tanh();
+            let out_r: f32 = ((dry_r + wet_r) * 1.12 * gain_scale).tanh();
             out[f_idx * 2] = (out_l * 32760.0) as i16;
             out[f_idx * 2 + 1] = (out_r * 32760.0) as i16;
         }
@@ -639,21 +819,19 @@ impl SoundEngine {
         }
     }
 
-    /// Toggles global mute and returns the updated muted state.
+    /// Sets explicit master volume gain (`0.0..=1.0`) and mute flag on the live mixer.
     ///
-    /// # Returns
+    /// # Arguments
     ///
-    /// - `bool` - `true` when audio is muted after toggling.
-    pub(crate) fn toggle_mute(&self) -> bool {
+    /// - `f32` - Master volume gain in `[0.0, 1.0]`.
+    /// - `bool` - Global mute flag.
+    pub(crate) fn apply_settings(&self, volume: f32, muted: bool) {
         if let Ok(mut guard) = self.get_mixer().lock() {
-            let next_muted: bool = !guard.get_muted();
-            guard.set_muted(next_muted);
-            if next_muted {
+            guard.set_master_volume(volume.clamp(0.0, 1.0));
+            guard.set_muted(muted);
+            if muted {
                 guard.get_mut_voices().clear();
             }
-            next_muted
-        } else {
-            false
         }
     }
 

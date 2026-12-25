@@ -5,6 +5,7 @@
 mod app;
 mod audio;
 mod economy;
+mod persistence;
 mod philosophy;
 mod psychology;
 mod scene;
@@ -18,6 +19,7 @@ mod tests;
 
 pub use app::*;
 pub use economy::*;
+pub use persistence::*;
 pub use philosophy::*;
 pub use psychology::*;
 pub use scene::*;
@@ -30,10 +32,19 @@ pub(crate) use audio::*;
 #[cfg(target_arch = "wasm32")]
 use std::cell::{Cell, RefCell};
 use std::{
+    collections::VecDeque,
     env::args,
     f32::consts::TAU,
+    path::PathBuf,
     process::exit,
     sync::{Arc, Mutex},
+};
+#[cfg(test)]
+use std::{
+    env::{temp_dir, var},
+    fs::{remove_dir_all, write},
+    io,
+    time::Instant,
 };
 #[cfg(target_os = "macos")]
 use std::{
@@ -42,14 +53,14 @@ use std::{
     slice::from_raw_parts_mut,
 };
 
-#[cfg(test)]
-use euv::Framebuffer;
 use euv::{
-    App, AppConfig, Color, FlexFactor, FrameStats, GameEngineHost, GameRenderContext, GameScene,
-    HeadlessPlatform, ImageBuffer, InputState, KeyCode, Length, PlatformBackend, PlatformError,
-    PlatformKind, Point, PointerButton, PresentMode, Rect, RenderConfig, RenderMode,
-    SafeAreaInsets, Signal, Size, Style, style,
+    App, AppConfig, AppMode, Color, FlexFactor, FrameStats, GameEngineHost, GameRenderContext,
+    GameScene, HeadlessPlatform, ImageBuffer, InputState, KeyCode, KeyValueStore, Length,
+    PlatformBackend, PlatformError, PlatformKind, Point, PointerButton, PresentMode, Rect,
+    RenderConfig, RenderMode, SafeAreaInsets, Signal, Size, Style, style,
 };
+#[cfg(test)]
+use euv::{DecodedRgbaImage, Framebuffer};
 #[cfg(target_arch = "wasm32")]
 use euv::{
     KeyEvent, Modifiers, PanicForensicsRecord, PointerDevice, PointerEvent, ViewportMetrics,
@@ -58,6 +69,8 @@ use euv::{
 #[cfg(target_arch = "wasm32")]
 use js_sys::Function;
 use lombok_macros::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Error, from_str, to_string};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
 #[cfg(target_arch = "wasm32")]

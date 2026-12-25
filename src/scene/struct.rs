@@ -1,14 +1,17 @@
 use super::*;
 
-/// Top-level playable game scene wiring psychology, economics, philosophy, VFX, audio, safe-area layout, and UI.
+/// Top-level playable game scene wiring slope physics, economics, relics, philosophy, persistence, VFX, audio, safe-area layout, and UI.
 #[derive(CustomDebug, Data)]
 pub struct SisyphusScene {
     /// Active top-level UI screen mode.
     #[get(type(copy))]
     pub(crate) screen: UiScreen,
-    /// Screen to restore when closing the Help modal.
+    /// Screen to restore when closing Help, Codex, or Settings modals.
     #[get(type(copy))]
     pub(crate) help_return: UiScreen,
+    /// Active sub-tab inside the Ascension Codex modal.
+    #[get(type(copy))]
+    pub(crate) codex_tab: CodexTab,
     /// Active mobile form-factor and safe-area simulation preset.
     #[get(type(copy))]
     pub(crate) preview_mode: MobilePreviewMode,
@@ -16,28 +19,29 @@ pub struct SisyphusScene {
     #[get(type(copy))]
     pub(crate) mobile_tab: MobileTab,
     /// Optional live OS or browser safe-area signal bound from `App::safe_area_signal()`.
-    #[get(type(copy))]
     pub(crate) safe_area_signal: Option<Signal<SafeAreaInsets>>,
     /// Cached effective safe-area insets for the current frame.
     #[get(type(copy))]
     pub(crate) safe_insets: SafeAreaInsets,
-    /// Pre-baked `64x64` supersampled procedural medallion and HUD icon atlas.
+    /// Pre-baked `64x64` icon and `160x160` sculpted boulder art atlas.
     pub(crate) icons: IconAtlas,
-    /// Player economic portfolio and asset ledger.
+    /// Persistent atomic save manager and settings store.
+    pub(crate) save: SaveManager,
+    /// Active player graphics, camera shake, audio volume, and rhythm guide preferences.
+    #[get(type(copy))]
+    pub(crate) settings: GameSettings,
+    /// Player economic portfolio, short hedges, relics, and asset ledger.
     pub(crate) portfolio: Portfolio,
     /// Live macroeconomic Essence Index engine.
     pub(crate) market: MarketEngine,
-    /// Behavioral psychology flow and push-your-luck engine.
+    /// Behavioral psychology, stride rhythm, stamina/grip, weather, and rollback engine.
     pub(crate) flow: FlowEngine,
-    /// Philosophical schools, dilemmas, and Eternal Recurrence prestige state.
+    /// Philosophical doctrines, 10 dilemmas, achievements, codex, and Eternal Return state.
     pub(crate) prestige: PrestigeState,
-    /// Procedural spark, shockwave, lightning, homing orb, and floating label VFX engine.
+    /// Zero-alloc pooled spark, dust, pebble, speed-line, lightning, shockwave, and homing-orb VFX engine.
     pub(crate) vfx: VfxEngine,
     /// Stereo procedural audio synthesizer with dynamic ambience and Schroeder reverb.
     pub(crate) sound: SoundEngine,
-    /// Global audio mute flag mirrored for HUD rendering.
-    #[get(type(copy))]
-    pub(crate) muted: bool,
     /// Elapsed wall-clock animation time in seconds.
     #[get(type(copy))]
     pub(crate) anim_time: f32,
@@ -47,6 +51,9 @@ pub struct SisyphusScene {
     /// Accumulator for emitting passive Essence crystal streams from owned assets.
     #[get(type(copy))]
     pub(crate) passive_orb_accum: f32,
+    /// Accumulator for emitting Surge speed lines during active Titan Surge.
+    #[get(type(copy))]
+    pub(crate) surge_vfx_accum: f32,
     /// Last known logical viewport width.
     #[get(type(copy))]
     pub(crate) vp_w: f32,

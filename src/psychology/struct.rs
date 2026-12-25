@@ -1,7 +1,7 @@
 use super::*;
 
-/// Behavioral psychology engine managing Variable-Ratio crits, Flow State, and Push-Your-Luck climb.
-#[derive(CustomDebug, Data)]
+/// Behavioral psychology and slope-physics engine managing stride rhythm, stamina, grip, surge, weather, and rollback drama.
+#[derive(Clone, CustomDebug, Data, Deserialize, Serialize)]
 pub struct FlowEngine {
     /// Current climb altitude in `[0.0, 100.0]`.
     #[get(type(copy))]
@@ -27,6 +27,57 @@ pub struct FlowEngine {
     /// Whether the player is currently inside the golden Flow State channel.
     #[get(type(copy))]
     pub(crate) in_flow: bool,
+    /// Current Sisyphus physical stamina gauge in `[0.0, 100.0]`.
+    #[get(type(copy))]
+    pub(crate) stamina: f32,
+    /// Current boulder-on-slope traction grip gauge in `[0.0, 100.0]`.
+    #[get(type(copy))]
+    pub(crate) grip: f32,
+    /// Cyclic rhythmic stride cadence phase in `[0.0, 1.0]`.
+    #[get(type(copy))]
+    pub(crate) stride_phase: f32,
+    /// Consecutive Perfect Strides executed inside the rhythm sweet spot.
+    #[get(type(copy))]
+    pub(crate) stride_streak: u32,
+    /// Highest consecutive Perfect Stride streak achieved.
+    #[get(type(copy))]
+    pub(crate) best_stride_streak: u32,
+    /// Lifetime count of Perfect Strides.
+    #[get(type(copy))]
+    pub(crate) total_perfect_strides: u64,
+    /// Remaining active Titan Surge duration in seconds.
+    #[get(type(copy))]
+    pub(crate) surge_secs: f32,
+    /// Remaining cooldown before Titan Surge can be re-triggered in seconds.
+    #[get(type(copy))]
+    pub(crate) surge_cooldown: f32,
+    /// Whether a dramatic rollback Desperate Catch window is currently active.
+    #[get(type(copy))]
+    pub(crate) rollback_active: bool,
+    /// Remaining seconds to press Space and brace against a rollback tumble.
+    #[get(type(copy))]
+    pub(crate) rollback_timer: f32,
+    /// Visual boulder tumble velocity down the slope during rollbacks.
+    #[get(type(copy))]
+    pub(crate) rollback_drop_vel: f32,
+    /// Total successful Desperate Catch near-miss saves across lifetime play.
+    #[get(type(copy))]
+    pub(crate) total_near_miss_saves: u32,
+    /// Current active mountain weather modifier.
+    #[get(type(copy))]
+    pub(crate) weather: WeatherKind,
+    /// Remaining seconds until the mountain weather shifts.
+    #[get(type(copy))]
+    pub(crate) weather_timer: f32,
+    /// Visual cumulative boulder roll rotation angle in radians.
+    #[get(type(copy))]
+    pub(crate) boulder_rot: f32,
+    /// Articulated Sisyphus stride animation phase in radians.
+    #[get(type(copy))]
+    pub(crate) sisyphus_stride_anim: f32,
+    /// Cached mountain zone corresponding to current altitude.
+    #[get(type(copy))]
+    pub(crate) zone: MountainZone,
     /// Total stone pushes across the session.
     #[get(type(copy))]
     pub(crate) total_pushes: u64,
@@ -48,7 +99,7 @@ pub struct FlowEngine {
     /// Visual pulse animation factor in `[0.0, 1.0]` triggered on push.
     #[get(type(copy))]
     pub(crate) stone_pulse: f32,
-    /// Deterministic xorshift64 RNG state for PRD crits and collapse rolls.
+    /// Deterministic xorshift64 RNG state for PRD crits and rollback rolls.
     #[get(type(copy))]
     pub(crate) rng_state: u64,
 }

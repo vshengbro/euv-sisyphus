@@ -159,8 +159,9 @@ pub fn euv_sisyphus_web_boot() {
         css_w.round().max(320.0) as u32,
         css_h.round().max(240.0) as u32,
     );
-    cfg.get_mut_window()
-        .set_render(RenderConfig::hardware_direct().with_present_mode(PresentMode::Immediate));
+    let mut hw_cfg: RenderConfig = RenderConfig::hardware_direct();
+    hw_cfg.set_present_mode(PresentMode::Immediate);
+    cfg.get_mut_window().set_render(hw_cfg);
     let Ok(mut app) = App::new(cfg) else {
         return;
     };

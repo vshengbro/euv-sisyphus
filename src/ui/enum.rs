@@ -17,9 +17,9 @@ pub enum MobilePreviewMode {
 pub enum LayoutMode {
     /// Full three-column desktop command dashboard.
     Desktop,
-    /// Single-hand mobile portrait layout with hero Fate Crystal arena, switchable drawer, and bottom tab dock.
+    /// Single-hand mobile portrait layout with hero slope arena, switchable drawer, and bottom tab dock.
     MobilePortrait,
-    /// Two-pane mobile landscape layout with left Fate Crystal arena and right tabbed drawer.
+    /// Two-pane mobile landscape layout with left slope arena and right tabbed drawer.
     MobileLandscape,
 }
 
@@ -29,10 +29,24 @@ pub enum MobileTab {
     /// Economic production factors and compound interest flywheel.
     #[default]
     Assets,
-    /// Live Essence Index sparkline chart, arbitrage trading, and active buffs.
+    /// Live Essence Index sparkline chart, long/short hedge trading, and active buffs.
     Market,
-    /// Philosophical school stances and Eternal Recurrence ascension.
+    /// Five philosophical doctrines, relics quick link, and Eternal Return ascension.
     Philosophy,
+}
+
+/// Active sub-tab inside the Ascension Codex & Statistics modal.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum CodexTab {
+    /// Six forgeable Mythic Relics and seven active synergy recipes.
+    #[default]
+    Relics,
+    /// Twelve Steam-ready persistent achievements.
+    Achievements,
+    /// Eight classical philosophical aphorisms.
+    Quotes,
+    /// Lifetime telemetry statistics and recent Ascension Run History.
+    Stats,
 }
 
 /// Pre-baked supersampled procedural medallion and HUD control icon identifiers.
@@ -50,16 +64,22 @@ pub enum IconKind {
     Algorithm,
     /// Fluted Doric marble column emblem for Stoicism.
     Stoicism,
+    /// Blazing horizon compass star emblem for Absurdism.
+    Absurdism,
     /// Golden nectar chalice emblem for Hedonism.
     Hedonism,
-    /// Balanced twin-pan scale emblem for Utilitarianism.
-    Utilitarianism,
-    /// Blazing horizon compass star emblem for Existentialism.
-    Existentialism,
+    /// Eclipsed dark-sun ring emblem for Nihilism.
+    Nihilism,
+    /// Balanced twin-pan scale emblem for Pragmatism.
+    Pragmatism,
     /// Crisp vector speaker with acoustic waves (`Sound: On`).
     SoundOn,
     /// Crisp vector speaker with mute slash (`Sound: Muted`).
     SoundOff,
+    /// Radiant relic crown & codex emblem (`Codex & Relics`).
+    Codex,
+    /// Precision mechanical dial emblem (`Settings`).
+    Settings,
     /// Inscribed open codex icon (`Guide / Help`).
     Guide,
     /// Twin champagne-gold pillars icon (`Pause`).
@@ -69,35 +89,59 @@ pub enum IconKind {
 /// Active top-level UI screen mode.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UiScreen {
-    /// Animated cosmic title screen before entering play.
+    /// Monumental animated Olympus title screen.
     Title,
     /// Active interactive gameplay dashboard.
     Playing,
     /// Glassmorphic pause overlay.
     Paused,
-    /// Concise three-discipline mechanics and hotkey guide.
+    /// Three-discipline mechanics and hotkey guide.
     Help,
+    /// Ascension Codex, Relic Forge, Achievements, and Run History modal.
+    Codex,
+    /// Graphics, camera shake, audio volume, and keybindings settings modal.
+    Settings,
 }
 
-/// Interactive UI action emitted by clicking or tapping HUD buttons, tabs, or overlays.
+/// Interactive UI action emitted by clicking, tapping, or hotkey pressing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UiAction {
-    /// Starts or resumes active gameplay from the title screen.
-    StartGame,
-    /// Resumes active gameplay from the pause overlay.
+    /// Continues the saved run (or starts fresh if none exists).
+    ContinueOrStart,
+    /// Starts a completely fresh run after clearing run progress.
+    StartNewRun,
+    /// Resumes active gameplay from any modal overlay.
     ResumeGame,
     /// Opens or closes the mechanics help guide.
     ToggleHelp,
+    /// Opens or closes the Ascension Codex & Relic Forge modal.
+    ToggleCodex,
+    /// Switches the active sub-tab inside the Codex modal.
+    SelectCodexTab(CodexTab),
+    /// Opens or closes the Settings modal.
+    ToggleSettings,
+    /// Cycles graphics quality preset in Settings.
+    CycleGraphicsQuality,
+    /// Toggles camera trauma shake in Settings.
+    ToggleCameraShake,
+    /// Cycles master audio volume level in Settings.
+    CycleAudioVolume,
+    /// Toggles the visual stride rhythm guide arc in Settings.
+    ToggleRhythmGuide,
+    /// Triggers an immediate manual persistence flush.
+    SaveNow,
     /// Opens the pause overlay.
     OpenPause,
     /// Toggles global procedural sound mute.
     ToggleMute,
-    /// Returns to the animated title screen.
+    /// Returns to the animated title screen after saving.
     ReturnTitle,
     /// Switches the active mobile drawer tab.
     SelectMobileTab(MobileTab),
-    /// Pushes the central Fate Stone once.
+    /// Pushes the sculpted boulder once (or performs Desperate Catch during rollback).
     PushStone,
+    /// Ignites Titan Surge overexertion when eligible.
+    TriggerSurge,
     /// Banks the leveraged unbanked climb pot safely.
     CashOut,
     /// Purchases one unit of an economic asset.
@@ -106,10 +150,14 @@ pub enum UiAction {
     BuyShard,
     /// Liquidates all owned Gold Shards at current market price.
     SellShard,
-    /// Switches the active philosophical school.
+    /// Opens a contrarian crash-hedge short or settles the active short hedge.
+    ToggleShortHedge,
+    /// Switches the active philosophical doctrine.
     SelectSchool(School),
+    /// Forges a Mythic Relic using permanent Insight.
+    ForgeRelic(RelicKind),
     /// Resolves the active philosophical dilemma (`true` = Choice A, `false` = Choice B).
     ChooseDilemma(bool),
-    /// Triggers Eternal Recurrence ascension when eligible.
+    /// Triggers Eternal Return ascension when eligible.
     Ascend,
 }

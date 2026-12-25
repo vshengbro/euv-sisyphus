@@ -43,8 +43,13 @@ impl SisyphusApp {
         let render_cfg: RenderConfig = if headless {
             RenderConfig::software()
         } else {
-            RenderConfig::hardware_direct().with_present_mode(PresentMode::Immediate)
+            let mut hw_cfg: RenderConfig = RenderConfig::hardware_direct();
+            hw_cfg.set_present_mode(PresentMode::Immediate);
+            hw_cfg
         };
+        if headless {
+            config.set_mode(AppMode::Headless);
+        }
         config.get_mut_window().set_render(render_cfg);
         config
     }
@@ -74,11 +79,7 @@ impl SisyphusApp {
     /// - `Result<(), PlatformError>` - Ok when the application exits cleanly.
     pub fn run_with_mode(headless: bool, preview: MobilePreviewMode) -> Result<(), PlatformError> {
         let config: AppConfig = Self::build_config_with_mode(headless, preview);
-        let mut app: App = if headless {
-            App::headless(config)?
-        } else {
-            App::new(config)?
-        };
+        let mut app: App = App::new(config)?;
         app.set_fps_limit(None);
         let safe_sig: Signal<SafeAreaInsets> = app.safe_area_signal();
         let scene: SisyphusScene =
@@ -119,9 +120,9 @@ impl SisyphusApp {
         if mode == RenderMode::Software {
             config.get_mut_window().set_render(RenderConfig::software());
         } else {
-            config
-                .get_mut_window()
-                .set_render(RenderConfig::hardware_direct().with_present_mode(PresentMode::VSync));
+            let mut hw_cfg: RenderConfig = RenderConfig::hardware_direct();
+            hw_cfg.set_present_mode(PresentMode::VSync);
+            config.get_mut_window().set_render(hw_cfg);
         }
         let backend: Box<dyn PlatformBackend> = Box::new(HeadlessPlatform::emulating(
             platform,

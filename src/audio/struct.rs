@@ -43,6 +43,9 @@ pub(crate) struct MixerState {
     /// Global mute flag.
     #[get(type(copy))]
     pub(crate) muted: bool,
+    /// Master output volume gain in `[0.0, 1.0]`.
+    #[get(type(copy))]
+    pub(crate) master_volume: f32,
     /// Shared LFSR seed for pitch and stereo variation.
     #[get(type(copy))]
     pub(crate) seed: u32,

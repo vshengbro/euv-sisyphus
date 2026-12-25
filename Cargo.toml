@@ -18,9 +18,10 @@ name = "euv-sisyphus"
 path = "src/main.rs"
 
 [dependencies]
-euv = { path = "../euv" }
-
-lombok-macros = "12.3.0"
+euv = "0.77.7"
+serde_json = "1.0.157"
+lombok-macros = "14.0.0"
+serde = { version = "1.0.230", features = ["derive"] }
 
 [target.'cfg(target_arch="wasm32")'.dependencies]
 js-sys = "0.3.107"

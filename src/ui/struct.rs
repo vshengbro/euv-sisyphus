@@ -1,19 +1,21 @@
 use super::*;
 
-/// Pre-baked `64x64` 2x2-supersampled RGBA8 procedural icon atlas shared in O(1) via `ImageBuffer`.
+/// Pre-baked `2x2`-supersampled procedural icon (`64x64`) and sculpted zone boulder (`160x160`) atlas shared in O(1).
 #[derive(Clone, CustomDebug, Getter)]
 pub struct IconAtlas {
-    /// Array of 13 supersampled RGBA8 icons indexed by [`IconKind::index`].
+    /// Array of 16 supersampled `64x64` RGBA8 icons indexed by [`IconKind::index`].
     pub(crate) icons: [ImageBuffer; ICON_COUNT],
+    /// Array of 4 supersampled `160x160` RGBA8 physically shaded sculpted boulders per mountain zone.
+    pub(crate) boulders: [ImageBuffer; BOULDER_ZONE_COUNT],
 }
 
-/// Visual parameters for rendering the 24-facet round-brilliant Fate Crystal and guilloché astrolabe bezel.
+/// Visual parameters for rendering the sculpted runic boulder, Sisyphus figure, and stride timing arc.
 #[derive(Clone, Copy, CustomDebug, Getter)]
 pub(crate) struct StoneVisual {
-    /// Stone center coordinate in logical pixels.
+    /// Boulder center coordinate in logical pixels.
     #[get(type(copy))]
     pub(crate) center: Point,
-    /// Base stone radius in logical pixels.
+    /// Base boulder radius in logical pixels.
     #[get(type(copy))]
     pub(crate) radius: f32,
     /// Elapsed animation clock in seconds.
@@ -22,10 +24,37 @@ pub(crate) struct StoneVisual {
     /// Squash-stretch impact kick in `[0.0, 1.0]`.
     #[get(type(copy))]
     pub(crate) kick: f32,
+    /// Current cumulative boulder roll rotation angle in radians.
+    #[get(type(copy))]
+    pub(crate) boulder_rot: f32,
+    /// Articulated Sisyphus stride animation phase in radians.
+    #[get(type(copy))]
+    pub(crate) stride_anim: f32,
+    /// Rhythmic stride cadence phase in `[0.0, 1.0]`.
+    #[get(type(copy))]
+    pub(crate) stride_phase: f32,
+    /// Whether the stride rhythm timing guide is visible.
+    #[get(type(copy))]
+    pub(crate) show_rhythm_guide: bool,
+    /// Whether the Chalk of Atlas widens the sweet-spot timing arc.
+    #[get(type(copy))]
+    pub(crate) wide_rhythm: bool,
+    /// Active slope incline angle in degrees.
+    #[get(type(copy))]
+    pub(crate) slope_deg: f32,
+    /// Active mountain zone controlling boulder material texture and rim tint.
+    #[get(type(copy))]
+    pub(crate) zone: MountainZone,
     /// Whether golden Flow State is active.
     #[get(type(copy))]
     pub(crate) in_flow: bool,
-    /// Active entropy collapse risk percentage (`0..25`).
+    /// Whether Titan Surge overdrive is active.
+    #[get(type(copy))]
+    pub(crate) in_surge: bool,
+    /// Whether a dramatic rollback Desperate Catch is active.
+    #[get(type(copy))]
+    pub(crate) rollback_active: bool,
+    /// Active rollback collapse risk percentage (`0..30`).
     #[get(type(copy))]
     pub(crate) risk_pct: f64,
     /// Active combo count.
@@ -57,28 +86,31 @@ pub struct UiLayout {
     /// Left column panel (desktop) or active drawer container (mobile).
     #[get(type(copy))]
     pub(crate) left_panel: Rect,
-    /// Central Fate Crystal push-your-luck arena rectangle.
+    /// Central monumental slope arena rectangle.
     #[get(type(copy))]
     pub(crate) center_panel: Rect,
     /// Right market column panel (desktop) or active drawer container (mobile).
     #[get(type(copy))]
     pub(crate) right_panel: Rect,
-    /// Fate Crystal clickable center coordinate.
+    /// Sculpted boulder clickable center coordinate.
     #[get(type(copy))]
     pub(crate) orb_center: Point,
-    /// Fate Crystal clickable radius.
+    /// Sculpted boulder clickable radius.
     #[get(type(copy))]
     pub(crate) orb_radius: f32,
+    /// Titan Surge button rectangle.
+    #[get(type(copy))]
+    pub(crate) surge_btn: Rect,
     /// Cash-out button rectangle.
     #[get(type(copy))]
     pub(crate) cashout_btn: Rect,
     /// Four economic asset purchase card rectangles.
     #[get(type(copy))]
     pub(crate) asset_btns: [Rect; 4],
-    /// Four philosophical school switcher card rectangles.
+    /// Five philosophical doctrine switcher card rectangles.
     #[get(type(copy))]
-    pub(crate) school_btns: [Rect; 4],
-    /// Eternal Recurrence ascend button rectangle.
+    pub(crate) school_btns: [Rect; 5],
+    /// Eternal Return ascend button rectangle.
     #[get(type(copy))]
     pub(crate) ascend_btn: Rect,
     /// Buy Gold Shards button rectangle.
@@ -87,6 +119,18 @@ pub struct UiLayout {
     /// Sell Gold Shards button rectangle.
     #[get(type(copy))]
     pub(crate) sell_shard_btn: Rect,
+    /// Toggle contrarian short-hedge button rectangle.
+    #[get(type(copy))]
+    pub(crate) short_hedge_btn: Rect,
+    /// Right-panel quick open Relic Forge & Codex button rectangle.
+    #[get(type(copy))]
+    pub(crate) open_forge_btn: Rect,
+    /// Top-bar Codex button rectangle.
+    #[get(type(copy))]
+    pub(crate) codex_btn: Rect,
+    /// Top-bar Settings button rectangle.
+    #[get(type(copy))]
+    pub(crate) settings_btn: Rect,
     /// Top-bar mute button rectangle.
     #[get(type(copy))]
     pub(crate) mute_btn: Rect,
@@ -107,21 +151,30 @@ pub struct UiLayout {
     pub(crate) dilemma_b_btn: Rect,
 }
 
-/// Read-only frame snapshot passed to the artisanal safe-area HUD renderer.
+/// Read-only frame snapshot passed to the monumental safe-area HUD renderer.
 #[derive(CustomDebug, Data)]
 pub struct HudView<'a> {
     /// Active UI screen mode.
     #[get(type(copy))]
     pub(crate) screen: UiScreen,
-    /// Active return screen when closing Help.
+    /// Active return screen when closing overlays.
     #[get(type(copy))]
     pub(crate) help_return: UiScreen,
+    /// Active Codex modal sub-tab.
+    #[get(type(copy))]
+    pub(crate) codex_tab: CodexTab,
+    /// Whether a persisted resumable run exists for Title screen Continue button.
+    #[get(type(copy))]
+    pub(crate) has_saved_run: bool,
     /// Effective safe-area insets in logical pixels.
     #[get(type(copy))]
     pub(crate) safe_insets: SafeAreaInsets,
     /// Active mobile drawer tab.
     #[get(type(copy))]
     pub(crate) mobile_tab: MobileTab,
+    /// Active player graphics, camera, and audio settings.
+    #[get(type(copy))]
+    pub(crate) settings: GameSettings,
     /// Current pointer coordinates in logical pixels.
     #[get(type(copy))]
     pub(crate) pointer: Point,
@@ -131,15 +184,18 @@ pub struct HudView<'a> {
     /// Smoothed frame rate.
     #[get(type(copy))]
     pub(crate) fps: f32,
-    /// Current global mute flag.
-    #[get(type(copy))]
-    pub(crate) muted: bool,
     /// Current passive Essence income per second.
     #[get(type(copy))]
     pub(crate) passive_eps: f64,
+    /// Active asset fractional discount from doctrine and synergies.
+    #[get(type(copy))]
+    pub(crate) asset_discount: f64,
     /// Fate Stone impact squash-stretch kick in `[0.0, 1.0]`.
     #[get(type(copy))]
     pub(crate) impact_kick: f32,
+    /// Dynamic camera zoom punch from Surge or crits.
+    #[get(type(copy))]
+    pub(crate) camera_zoom: f32,
     /// Top-left ledger arrival pulse in `[0.0, 1.0]`.
     #[get(type(copy))]
     pub(crate) ledger_pulse: f32,
@@ -154,13 +210,13 @@ pub struct HudView<'a> {
     /// Remaining toast visibility timer in seconds.
     #[get(type(copy))]
     pub(crate) toast_timer: f32,
-    /// Pre-baked procedural icon atlas.
+    /// Pre-baked procedural icon and boulder atlas.
     pub(crate) icons: &'a IconAtlas,
     /// Live player portfolio reference.
     pub(crate) portfolio: &'a Portfolio,
     /// Live market engine reference.
     pub(crate) market: &'a MarketEngine,
-    /// Live behavioral psychology engine reference.
+    /// Live behavioral psychology and slope-physics engine reference.
     pub(crate) flow: &'a FlowEngine,
     /// Live philosophy and prestige state reference.
     pub(crate) prestige: &'a PrestigeState,

@@ -9,6 +9,7 @@ on:
 
 env:
   CARGO_INCREMENTAL: '0'
+  RUST_TEST_THREADS: '1'
   CARGO_TERM_COLOR: always
 
 concurrency:
@@ -145,3 +146,54 @@ jobs:
           set -euo pipefail
           RUSTFLAGS='-D warnings -C target-feature=+bulk-memory -C target-feature=+simd128 --cfg getrandom_backend="wasm_js"' \
             cargo check --lib --target wasm32-unknown-unknown
+
+  stress:
+    needs: [check, clippy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: checkout euv-sisyphus
+        uses: actions/checkout@v4
+        with:
+          path: euv-sisyphus
+
+      - name: checkout euv framework
+        uses: actions/checkout@v4
+        with:
+          repository: euv-dev/euv
+          path: euv
+
+      - name: setup rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: reuse cargo dependencies
+        uses: ./euv-sisyphus/.github/actions/cache-cargo
+        with:
+          lane: ci-stress
+          workspace: euv-sisyphus
+
+      - name: run release stress and performance benchmark gate
+        working-directory: euv-sisyphus
+        run: |
+          set -euo pipefail
+          cargo test --release stress_ -- --test-threads=1 --nocapture
+
+  build:
+    if: always()
+    needs: [tests, wasm-check, stress]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: assert all ci jobs succeeded
+        env:
+          TESTS_RESULT: ${{ needs.tests.result }}
+          WASM_RESULT: ${{ needs.wasm-check.result }}
+          STRESS_RESULT: ${{ needs.stress.result }}
+        run: |
+          set -euo pipefail
+          echo "tests=${TESTS_RESULT} wasm-check=${WASM_RESULT} stress=${STRESS_RESULT}"
+          test "${TESTS_RESULT}" = "success"
+          test "${WASM_RESULT}" = "success"
+          test "${STRESS_RESULT}" = "success"

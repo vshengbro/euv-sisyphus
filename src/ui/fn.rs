@@ -24,6 +24,26 @@ pub(crate) fn format_num(val: f64) -> String {
     }
 }
 
+/// Linearly interpolates two RGB colors by normalized factor `t`.
+///
+/// # Arguments
+///
+/// - `(f32, f32, f32)` - Start RGB triplet in `0..=255`.
+/// - `(f32, f32, f32)` - End RGB triplet in `0..=255`.
+/// - `f32` - Normalized blend weight in `[0.0, 1.0]`.
+///
+/// # Returns
+///
+/// - `(f32, f32, f32)` - Interpolated RGB triplet.
+fn lerp_rgb(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) {
+    let k: f32 = t.clamp(0.0, 1.0);
+    (
+        a.0 + (b.0 - a.0) * k,
+        a.1 + (b.1 - a.1) * k,
+        a.2 + (b.2 - a.2) * k,
+    )
+}
+
 /// Estimates horizontal text width for mixed ASCII and CJK labels.
 ///
 /// # Arguments
@@ -46,7 +66,7 @@ pub(crate) fn estimate_text_w(text: &str, font: f32) -> f32 {
         .sum()
 }
 
-/// Fits a dynamic text label inside `max_w` by scaling font down to `min_font` and appending `"…"` if still wider.
+/// Fits a dynamic text label inside `max_w` by scaling font down to `min_font` and appending ellipsis if still wider.
 ///
 /// # Arguments
 ///
@@ -93,7 +113,7 @@ pub(crate) fn fit_text_to_width(
     (out, scaled)
 }
 
-/// Strips trailing desktop keyboard shortcut brackets such as `" [Q]"` on mobile touch layouts.
+/// Strips desktop hotkey brackets on mobile touch layouts.
 ///
 /// # Arguments
 ///
@@ -127,18 +147,18 @@ fn clean_mobile_label(text: &str, is_mobile: bool) -> String {
     text.to_string()
 }
 
-/// Resolves effective `SafeAreaInsets` by combining live OS/browser insets with preview simulation profiles and clamping to viewport bounds.
+/// Resolves effective `SafeAreaInsets` by combining live OS/browser insets with preview profiles and clamping safely.
 ///
 /// # Arguments
 ///
 /// - `SafeAreaInsets` - Live insets reported by `App::safe_area_signal()`.
-/// - `MobilePreviewMode` - Active preview preset (`Desktop`, `Portrait`, `Landscape`).
+/// - `MobilePreviewMode` - Active preview preset.
 /// - `f32` - Viewport width in logical pixels.
 /// - `f32` - Viewport height in logical pixels.
 ///
 /// # Returns
 ///
-/// - `SafeAreaInsets` - Sanitized safe-area insets guaranteed to preserve playable space.
+/// - `SafeAreaInsets` - Sanitized safe-area insets.
 pub(crate) fn resolve_safe_insets(
     live: SafeAreaInsets,
     preview: MobilePreviewMode,
@@ -218,7 +238,7 @@ pub(crate) fn compute_safe_rect(vp_w: f32, vp_h: f32, insets: SafeAreaInsets) ->
     )
 }
 
-/// Selects the responsive HUD topology (`Desktop`, `MobilePortrait`, or `MobileLandscape`) from viewport and safe-area dimensions.
+/// Selects the responsive HUD topology (`Desktop`, `MobilePortrait`, or `MobileLandscape`).
 ///
 /// # Arguments
 ///
@@ -270,7 +290,7 @@ fn hidden_rect() -> Rect {
     Rect::new(-9999.0, -9999.0, 0.0, 0.0)
 }
 
-/// Draws a tiny four-point diamond jewel stud centered at `(cx, cy)`.
+/// Draws a tiny four-point diamond jewel stud centered at `center`.
 ///
 /// # Arguments
 ///
@@ -289,7 +309,7 @@ fn draw_diamond_stud(ctx: &mut GameRenderContext<'_>, center: Point, rad: f32, c
     ctx.fill_triangle(top, bottom, left, color);
 }
 
-/// Draws overflow-safe text centered horizontally and vertically within a target box with drop shadow.
+/// Draws overflow-safe text centered horizontally and vertically within `rect` with crisp drop shadow.
 ///
 /// # Arguments
 ///
@@ -311,17 +331,17 @@ fn draw_centered_text(
     let tx: f32 = (rect.get_x() + (rect.get_width() - tw) * 0.5).max(rect.get_x() + 4.0);
     let ty: f32 = rect.get_y() + (rect.get_height() - eff_font * 1.24) * 0.5;
     if color.get_red() > 80 || color.get_green() > 80 || color.get_blue() > 80 {
-        ctx.draw_text(
+        ctx.draw_text_str(
             Point::new(tx + 1.0, ty + 1.2),
-            fitted.clone(),
+            &fitted,
             eff_font,
-            Color::rgba(4, 6, 12, 168),
+            Color::rgba(4, 6, 12, 178),
         );
     }
-    ctx.draw_text(Point::new(tx, ty), fitted, eff_font, color);
+    ctx.draw_text_str(Point::new(tx, ty), &fitted, eff_font, color);
 }
 
-/// Draws overflow-safe left-aligned text inside `max_w` with subtle drop shadow.
+/// Draws overflow-safe left-aligned text inside `max_w` with crisp drop shadow.
 ///
 /// # Arguments
 ///
@@ -341,24 +361,31 @@ fn draw_fitted_text(
 ) {
     let (fitted, eff_font): (String, f32) =
         fit_text_to_width(text, font, (font * 0.76).max(9.5), max_w);
-    ctx.draw_text(
+    ctx.draw_text_str(
         Point::new(pos.get_x() + 1.0, pos.get_y() + 1.1),
-        fitted.clone(),
+        &fitted,
         eff_font,
-        Color::rgba(3, 5, 11, 155),
+        Color::rgba(3, 5, 11, 165),
     );
-    ctx.draw_text(pos, fitted, eff_font, color);
+    ctx.draw_text_str(pos, &fitted, eff_font, color);
 }
 
-/// Draws a double-bezel horological filigree glass panel with obsidian outer rim, inset champagne border, top sheen, and diamond corner studs.
+/// Draws a museum-grade Greek-modernist obsidian filigree panel with antique gold cornice accents and corner brackets.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
 /// - `Rect` - Panel rectangle.
 /// - `Color` - Accent color for rim lighting and corner studs.
-/// - `bool` - Whether the panel is energized (e.g., Flow State or dilemma active).
-fn draw_glass_panel(ctx: &mut GameRenderContext<'_>, rect: Rect, accent: Color, energized: bool) {
+/// - `bool` - Whether the panel is energized (Flow, Surge, or active modal).
+/// - `u8` - Background fill alpha allowing atmospheric backdrop transparency for the center diorama.
+fn draw_monumental_panel(
+    ctx: &mut GameRenderContext<'_>,
+    rect: Rect,
+    accent: Color,
+    energized: bool,
+    bg_alpha: u8,
+) {
     if rect.get_width() <= 2.0 || rect.get_height() <= 2.0 {
         return;
     }
@@ -369,8 +396,8 @@ fn draw_glass_panel(ctx: &mut GameRenderContext<'_>, rect: Rect, accent: Color, 
             rect.get_width(),
             rect.get_height(),
         ),
-        Color::rgba(2, 4, 10, 156),
-        15.0,
+        Color::rgba(2, 4, 10, 148),
+        14.0,
     );
     if energized {
         ctx.fill_rounded_rect(
@@ -380,12 +407,12 @@ fn draw_glass_panel(ctx: &mut GameRenderContext<'_>, rect: Rect, accent: Color, 
                 rect.get_width() + 6.0,
                 rect.get_height() + 6.0,
             ),
-            Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 36),
-            17.0,
+            Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 42),
+            16.0,
         );
     }
-    ctx.fill_rounded_rect(rect, Color::rgba(11, 15, 25, 238), 14.0);
-    let sheen_h: f32 = (rect.get_height() * 0.22).clamp(18.0, 42.0);
+    ctx.fill_rounded_rect(rect, Color::rgba(9, 12, 21, bg_alpha), 13.0);
+    let sheen_h: f32 = (rect.get_height() * 0.16).clamp(16.0, 36.0);
     ctx.fill_rounded_rect(
         Rect::new(
             rect.get_x() + 2.0,
@@ -393,47 +420,61 @@ fn draw_glass_panel(ctx: &mut GameRenderContext<'_>, rect: Rect, accent: Color, 
             rect.get_width() - 4.0,
             sheen_h,
         ),
-        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 19),
-        12.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 18),
+        11.0,
     );
-    ctx.stroke_rect(rect, 1.2, Color::rgba(4, 6, 12, 225));
+    ctx.stroke_rounded_rect(rect, 1.2, Color::rgba(4, 6, 12, 228), 13.0);
     let inner: Rect = Rect::new(
         rect.get_x() + 2.0,
         rect.get_y() + 2.0,
         (rect.get_width() - 4.0).max(2.0),
         (rect.get_height() - 4.0).max(2.0),
     );
-    ctx.stroke_rect(
+    ctx.stroke_rounded_rect(
         inner,
-        if energized { 1.5 } else { 1.0 },
+        if energized { 1.6 } else { 1.0 },
         Color::rgba(
             accent.get_red(),
             accent.get_green(),
             accent.get_blue(),
-            if energized { 210 } else { 86 },
+            if energized { 218 } else { 96 },
         ),
+        11.5,
     );
+    let cornice_col: Color = Color::rgba(255, 236, 174, if energized { 210 } else { 112 });
     ctx.draw_line(
-        Point::new(rect.get_x() + 18.0, rect.get_y() + 2.0),
-        Point::new(rect.get_x() + rect.get_width() - 18.0, rect.get_y() + 2.0),
-        1.2,
-        Color::rgba(255, 246, 214, if energized { 188 } else { 92 }),
+        Point::new(rect.get_x() + 22.0, rect.get_y() + 2.0),
+        Point::new(rect.get_x() + rect.get_width() - 22.0, rect.get_y() + 2.0),
+        1.3,
+        cornice_col,
     );
-    let stud_col: Color = Color::rgba(
-        accent.get_red(),
-        accent.get_green(),
-        accent.get_blue(),
-        if energized { 235 } else { 165 },
-    );
-    let inset: f32 = 7.0;
+    let inset: f32 = 8.0;
     let x0: f32 = rect.get_x() + inset;
     let y0: f32 = rect.get_y() + inset;
     let x1: f32 = rect.get_x() + rect.get_width() - inset;
     let y1: f32 = rect.get_y() + rect.get_height() - inset;
-    draw_diamond_stud(ctx, Point::new(x0, y0), 2.6, stud_col);
-    draw_diamond_stud(ctx, Point::new(x1, y0), 2.6, stud_col);
-    draw_diamond_stud(ctx, Point::new(x0, y1), 2.6, stud_col);
-    draw_diamond_stud(ctx, Point::new(x1, y1), 2.6, stud_col);
+    let bracket_col: Color = Color::rgba(
+        accent.get_red(),
+        accent.get_green(),
+        accent.get_blue(),
+        if energized { 235 } else { 155 },
+    );
+    draw_diamond_stud(ctx, Point::new(x0, y0), 2.5, bracket_col);
+    draw_diamond_stud(ctx, Point::new(x1, y0), 2.5, bracket_col);
+    draw_diamond_stud(ctx, Point::new(x0, y1), 2.5, bracket_col);
+    draw_diamond_stud(ctx, Point::new(x1, y1), 2.5, bracket_col);
+}
+
+/// Draws a standard opaque glass panel delegating to [`draw_monumental_panel`].
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Rect` - Panel rectangle.
+/// - `Color` - Accent border color.
+/// - `bool` - Whether energized.
+fn draw_glass_panel(ctx: &mut GameRenderContext<'_>, rect: Rect, accent: Color, energized: bool) {
+    draw_monumental_panel(ctx, rect, accent, energized, 232);
 }
 
 /// Draws a double-bezel tactile button with specular glass cap, optional leading icon, and overflow-safe caption.
@@ -443,7 +484,7 @@ fn draw_glass_panel(ctx: &mut GameRenderContext<'_>, rect: Rect, accent: Color, 
 /// - `&mut GameRenderContext<'_>` - Active render context.
 /// - `Rect` - Button rectangle.
 /// - `Option<ImageBuffer>` - Optional `64x64` procedural icon texture.
-/// - `&str` - Button caption (`""` for pure-icon mobile buttons).
+/// - `&str` - Button caption.
 /// - `f32` - Font size in logical points.
 /// - `(bool, bool, bool)` - `(hovered, primary_gold, enabled)`.
 fn draw_icon_button(
@@ -460,9 +501,9 @@ fn draw_icon_button(
     let (hovered, primary, enabled): (bool, bool, bool) = state;
     if enabled && (primary || hovered) {
         let glow_col: Color = if primary {
-            Color::rgba(255, 202, 68, if hovered { 78 } else { 44 })
+            Color::rgba(255, 202, 68, if hovered { 88 } else { 48 })
         } else {
-            Color::rgba(116, 198, 255, 46)
+            Color::rgba(116, 198, 255, 52)
         };
         ctx.fill_rounded_rect(
             Rect::new(
@@ -476,26 +517,26 @@ fn draw_icon_button(
         );
     }
     let bg: Color = if !enabled {
-        Color::rgba(18, 22, 32, 174)
+        Color::rgba(18, 22, 32, 178)
     } else if primary {
         if hovered {
-            Color::rgba(248, 204, 78, 252)
+            Color::rgba(250, 208, 86, 252)
         } else {
-            Color::rgba(218, 168, 48, 245)
+            Color::rgba(222, 170, 50, 248)
         }
     } else if hovered {
-        Color::rgba(42, 58, 84, 246)
+        Color::rgba(42, 56, 82, 248)
     } else {
-        Color::rgba(22, 30, 44, 234)
+        Color::rgba(20, 27, 41, 236)
     };
     let border: Color = if !enabled {
-        Color::rgba(255, 255, 255, 32)
+        Color::rgba(255, 255, 255, 34)
     } else if primary {
-        Color::rgba(255, 246, 198, 252)
+        Color::rgba(255, 248, 206, 252)
     } else if hovered {
-        Color::rgba(255, 220, 112, 238)
+        Color::rgba(255, 220, 112, 242)
     } else {
-        Color::rgba(156, 192, 238, 88)
+        Color::rgba(164, 196, 238, 92)
     };
     ctx.fill_rounded_rect(rect, bg, 10.0);
     if enabled {
@@ -504,20 +545,25 @@ fn draw_icon_button(
                 rect.get_x() + 2.0,
                 rect.get_y() + 2.0,
                 (rect.get_width() - 4.0).max(2.0),
-                rect.get_height() * 0.44,
+                rect.get_height() * 0.42,
             ),
             if primary {
-                Color::rgba(255, 255, 240, 62)
+                Color::rgba(255, 255, 242, 68)
             } else {
-                Color::rgba(255, 255, 255, 22)
+                Color::rgba(255, 255, 255, 24)
             },
             8.0,
         );
     }
-    ctx.stroke_rect(rect, if hovered || primary { 1.6 } else { 1.1 }, border);
+    ctx.stroke_rounded_rect(
+        rect,
+        if hovered || primary { 1.6 } else { 1.1 },
+        border,
+        10.0,
+    );
     if let Some(icon_buf) = icon_opt {
         if label.is_empty() {
-            let isz: f32 = (rect.get_width().min(rect.get_height()) * 0.56).clamp(16.0, 26.0);
+            let isz: f32 = (rect.get_width().min(rect.get_height()) * 0.56).clamp(16.0, 24.0);
             ctx.draw_image(
                 Rect::new(
                     rect.get_x() + (rect.get_width() - isz) * 0.5,
@@ -529,7 +575,7 @@ fn draw_icon_button(
             );
             return;
         }
-        let isz: f32 = (rect.get_height() * 0.54).clamp(15.0, 22.0);
+        let isz: f32 = (rect.get_height() * 0.52).clamp(14.0, 21.0);
         let fg: Color = if !enabled {
             Color::rgba(126, 140, 162, 188)
         } else if primary {
@@ -537,18 +583,18 @@ fn draw_icon_button(
         } else {
             Color::rgba(244, 248, 255, 252)
         };
-        let avail_text_w: f32 = (rect.get_width() - isz - 18.0).max(24.0);
+        let avail_text_w: f32 = (rect.get_width() - isz - 16.0).max(24.0);
         let (fitted, eff_font): (String, f32) =
             fit_text_to_width(label, font, (font * 0.75).max(9.5), avail_text_w);
         let tw: f32 = estimate_text_w(&fitted, eff_font);
-        let group_w: f32 = isz + 6.0 + tw;
-        let gx: f32 = (rect.get_x() + (rect.get_width() - group_w) * 0.5).max(rect.get_x() + 6.0);
+        let group_w: f32 = isz + 5.0 + tw;
+        let gx: f32 = (rect.get_x() + (rect.get_width() - group_w) * 0.5).max(rect.get_x() + 5.0);
         ctx.draw_image(
             Rect::new(gx, rect.get_y() + (rect.get_height() - isz) * 0.5, isz, isz),
             icon_buf,
         );
         let ty: f32 = rect.get_y() + (rect.get_height() - eff_font * 1.24) * 0.5;
-        ctx.draw_text(Point::new(gx + isz + 6.0, ty), fitted, eff_font, fg);
+        ctx.draw_text_str(Point::new(gx + isz + 5.0, ty), &fitted, eff_font, fg);
     } else {
         let fg: Color = if !enabled {
             Color::rgba(126, 140, 162, 188)
@@ -569,9 +615,9 @@ fn draw_icon_button(
 /// - `Rect` - Button rectangle.
 /// - `&str` - Button caption.
 /// - `f32` - Font size in logical points.
-/// - `bool` - Whether hovered by the pointer.
-/// - `bool` - Whether highlighted with primary gold styling.
-/// - `bool` - Whether enabled for interaction.
+/// - `bool` - Whether hovered.
+/// - `bool` - Whether primary gold styled.
+/// - `bool` - Whether interactive.
 fn draw_button(
     ctx: &mut GameRenderContext<'_>,
     rect: Rect,
@@ -584,287 +630,921 @@ fn draw_button(
     draw_icon_button(ctx, rect, None, label, font, (hovered, primary, enabled));
 }
 
-/// Draws the 24-facet round-brilliant Fate Crystal with chromatic caustic dispersion, 60-tick horological guilloché bezel, counter-rotating filigree ring, and constellation chords.
+/// Draws a silhouetted classical Greek Doric temple pediment perched on a mountain ridge crest.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
-/// - `StoneVisual` - Bundled visual and animation parameters for the crystal.
-fn draw_celestial_stone(ctx: &mut GameRenderContext<'_>, vis: StoneVisual) {
-    let center: Point = vis.get_center();
-    let radius: f32 = vis.get_radius();
-    let anim_time: f32 = vis.get_anim_time();
-    let kick: f32 = vis.get_kick();
-    let in_flow: bool = vis.get_in_flow();
-    let risk_pct: f64 = vis.get_risk_pct();
-    let combo: u32 = vis.get_combo();
-    let cx: f32 = center.get_x();
-    let cy: f32 = center.get_y();
-    let danger: bool = risk_pct > 7.5;
-    let ring_col: Color = if danger {
-        Color::rgba(255, 98, 78, 178)
-    } else if in_flow {
-        Color::rgba(255, 220, 98, 205)
+/// - `Point` - Base center coordinate on the ridge.
+/// - `f32` - Width scale of the temple silhouette.
+/// - `Color` - Main silhouette fill color.
+/// - `Color` - Sunlit roof rim highlight color.
+fn draw_greek_temple_silhouette(
+    ctx: &mut GameRenderContext<'_>,
+    base: Point,
+    width: f32,
+    fill: Color,
+    rim: Color,
+) {
+    let bx: f32 = base.get_x();
+    let by: f32 = base.get_y();
+    let hw: f32 = width * 0.5;
+    let col_h: f32 = width * 0.34;
+    let ped_h: f32 = width * 0.16;
+    ctx.fill_rect(Rect::new(bx - hw * 1.06, by - 4.0, width * 1.06, 5.0), fill);
+    ctx.fill_rect(Rect::new(bx - hw, by - col_h - 6.0, width, 5.5), fill);
+    ctx.fill_triangle(
+        Point::new(bx - hw * 1.05, by - col_h - 6.0),
+        Point::new(bx, by - col_h - 6.0 - ped_h),
+        Point::new(bx + hw * 1.05, by - col_h - 6.0),
+        fill,
+    );
+    ctx.draw_line(
+        Point::new(bx - hw * 1.05, by - col_h - 6.0),
+        Point::new(bx, by - col_h - 6.0 - ped_h),
+        1.4,
+        rim,
+    );
+    ctx.draw_line(
+        Point::new(bx, by - col_h - 6.0 - ped_h),
+        Point::new(bx + hw * 1.05, by - col_h - 6.0),
+        1.1,
+        rim,
+    );
+    let cols: usize = 6;
+    let cw: f32 = (width * 0.068).max(2.2);
+    for idx in 0..cols {
+        let frac: f32 = idx as f32 / (cols - 1) as f32;
+        let cx: f32 = bx - hw * 0.86 + frac * (width * 0.86) - cw * 0.5;
+        ctx.fill_rect(Rect::new(cx, by - col_h - 1.0, cw, col_h), fill);
+    }
+}
+
+/// Renders the monumental 4-zone panoramic atmospheric backdrop with continuous altitude lighting, volumetric god-rays, solar eclipse corona, Greek ridge temples, cloud sea, embers, and igniting milestone braziers.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active frame render context.
+/// - `Size` - Viewport dimensions in logical pixels.
+/// - `f32` - Elapsed animation clock in seconds.
+/// - `bool` - Whether golden Flow State or Surge aura is active.
+/// - `f32` - Current climb altitude percentage (`0.0..100.0`).
+/// - `WeatherKind` - Active dynamic mountain weather.
+/// - `GraphicsQuality` - Player graphics quality preset.
+pub(crate) fn draw_backdrop(
+    ctx: &mut GameRenderContext<'_>,
+    vp: Size,
+    anim_time: f32,
+    in_flow: bool,
+    altitude: f32,
+    weather: WeatherKind,
+    quality: GraphicsQuality,
+) {
+    let vp_w: f32 = vp.get_width();
+    let vp_h: f32 = vp.get_height();
+    let alt_t: f32 = (altitude / 100.0).clamp(0.0, 1.0);
+    let sky: [(f32, f32, f32); 4] = if alt_t < 0.33 {
+        let u: f32 = alt_t / 0.33;
+        [
+            lerp_rgb((8.0, 6.0, 14.0), (14.0, 16.0, 34.0), u),
+            lerp_rgb((36.0, 12.0, 18.0), (68.0, 34.0, 32.0), u),
+            lerp_rgb((118.0, 34.0, 18.0), (174.0, 92.0, 42.0), u),
+            lerp_rgb((255.0, 108.0, 46.0), (255.0, 184.0, 82.0), u),
+        ]
+    } else if alt_t < 0.67 {
+        let u: f32 = (alt_t - 0.33) / 0.34;
+        [
+            lerp_rgb((14.0, 16.0, 34.0), (18.0, 38.0, 78.0), u),
+            lerp_rgb((68.0, 34.0, 32.0), (66.0, 98.0, 148.0), u),
+            lerp_rgb((174.0, 92.0, 42.0), (238.0, 198.0, 118.0), u),
+            lerp_rgb((255.0, 184.0, 82.0), (255.0, 236.0, 152.0), u),
+        ]
     } else {
-        Color::rgba(122, 202, 255, 148)
+        let u: f32 = (alt_t - 0.67) / 0.33;
+        [
+            lerp_rgb((18.0, 38.0, 78.0), (8.0, 7.0, 22.0), u),
+            lerp_rgb((66.0, 98.0, 148.0), (42.0, 22.0, 68.0), u),
+            lerp_rgb((238.0, 198.0, 118.0), (148.0, 74.0, 94.0), u),
+            lerp_rgb((255.0, 236.0, 152.0), (242.0, 194.0, 255.0), u),
+        ]
     };
-    ctx.fill_circle(
-        center,
-        radius * 1.54,
-        if danger {
-            Color::rgba(246, 62, 52, 28)
-        } else if in_flow {
-            Color::rgba(255, 204, 68, 42)
+    let zenith_rgb: (f32, f32, f32) = sky[0];
+    let mid_rgb: (f32, f32, f32) = sky[1];
+    let horizon_rgb: (f32, f32, f32) = sky[2];
+    let sun_rgb: (f32, f32, f32) = sky[3];
+    ctx.clear(Color::rgb(
+        zenith_rgb.0 as u8,
+        zenith_rgb.1 as u8,
+        zenith_rgb.2 as u8,
+    ));
+    let bands: usize = match quality {
+        GraphicsQuality::High => 44,
+        GraphicsQuality::Medium => 28,
+        GraphicsQuality::Low => 14,
+    };
+    let bh: f32 = vp_h / bands as f32;
+    for idx in 0..bands {
+        let frac: f32 = idx as f32 / (bands - 1).max(1) as f32;
+        let base_c: (f32, f32, f32) = if frac < 0.55 {
+            lerp_rgb(zenith_rgb, mid_rgb, frac / 0.55)
         } else {
-            Color::rgba(88, 164, 255, 24)
-        },
-    );
-    ctx.fill_circle(
-        center,
-        radius * 1.28,
-        if danger {
-            Color::rgba(255, 108, 74, 48)
-        } else if in_flow {
-            Color::rgba(255, 222, 96, 66)
-        } else {
-            Color::rgba(142, 206, 255, 42)
-        },
-    );
-    let spin_speed: f32 = if in_flow { 1.55 } else { 0.58 } + (combo.min(30) as f32) * 0.038;
-    let bezel_r: f32 = radius * 1.38;
-    let bezel_base_ang: f32 = anim_time * spin_speed * 0.45;
-    for tick in 0..36 {
-        let ang: f32 = bezel_base_ang + (tick as f32 / 36.0) * TAU;
-        let (sa, ca): (f32, f32) = ang.sin_cos();
-        let is_cardinal: bool = tick % 9 == 0;
-        let is_major: bool = tick % 3 == 0;
-        let inner_len: f32 = if is_cardinal {
-            radius * 0.13
-        } else if is_major {
-            radius * 0.082
-        } else {
-            radius * 0.042
+            lerp_rgb(mid_rgb, horizon_rgb, (frac - 0.55) / 0.45)
         };
-        let r0: f32 = bezel_r - inner_len;
-        let p0: Point = Point::new(cx + ca * r0, cy + sa * r0);
-        let p1: Point = Point::new(cx + ca * bezel_r, cy + sa * bezel_r);
-        let tick_col: Color = if is_cardinal {
-            Color::rgba(255, 246, 204, 236)
-        } else if is_major {
-            ring_col
-        } else {
-            Color::rgba(
-                ring_col.get_red(),
-                ring_col.get_green(),
-                ring_col.get_blue(),
-                74,
-            )
-        };
-        ctx.draw_line(
-            p0,
-            p1,
-            if is_cardinal {
-                2.0
-            } else if is_major {
-                1.35
-            } else {
-                0.95
-            },
-            tick_col,
+        let flow_boost: f32 = if in_flow { 14.0 * frac } else { 0.0 };
+        ctx.fill_rect(
+            Rect::new(0.0, idx as f32 * bh, vp_w, bh + 0.8),
+            Color::rgb(
+                (base_c.0 + flow_boost).clamp(0.0, 255.0) as u8,
+                (base_c.1 + flow_boost * 0.7).clamp(0.0, 255.0) as u8,
+                base_c.2.clamp(0.0, 255.0) as u8,
+            ),
         );
     }
-    let inner_ring_r: f32 = radius * 1.18;
-    let inner_base_ang: f32 = -anim_time * spin_speed * 1.25;
-    let inner_step: f32 = TAU / 24.0;
-    let (mut prev_s, mut prev_c): (f32, f32) = inner_base_ang.sin_cos();
-    let inner_col: Color = Color::rgba(255, 236, 162, 152);
-    for seg in 0..24 {
-        let next_ang: f32 = inner_base_ang + (seg as f32 + 1.0) * inner_step;
-        let (next_s, next_c): (f32, f32) = next_ang.sin_cos();
-        if seg % 4 != 3 {
-            ctx.draw_line(
-                Point::new(cx + prev_c * inner_ring_r, cy + prev_s * inner_ring_r),
-                Point::new(cx + next_c * inner_ring_r, cy + next_s * inner_ring_r),
-                1.5,
-                inner_col,
-            );
-        }
-        prev_s = next_s;
-        prev_c = next_c;
+    let peak_x: f32 = vp_w * 0.5;
+    let peak_y: f32 = vp_h * 0.21;
+    let sun_x: f32 = vp_w * 0.5;
+    let sun_y: f32 = vp_h * (0.29 - alt_t * 0.09);
+    let min_dim: f32 = vp_w.min(vp_h);
+    let is_eclipse: bool = alt_t >= 0.72 || weather == WeatherKind::DivineEclipse;
+    let sr: u8 = sun_rgb.0.clamp(0.0, 255.0) as u8;
+    let sg: u8 = sun_rgb.1.clamp(0.0, 255.0) as u8;
+    let sb: u8 = sun_rgb.2.clamp(0.0, 255.0) as u8;
+    let pulse: f32 = (anim_time * 1.5).sin() * 8.0;
+    ctx.fill_circle(
+        Point::new(sun_x, sun_y),
+        min_dim * 0.42 + pulse,
+        Color::rgba(sr, sg, sb, if in_flow { 28 } else { 18 }),
+    );
+    ctx.fill_circle(
+        Point::new(sun_x, sun_y),
+        min_dim * 0.26 + pulse * 0.6,
+        Color::rgba(sr, sg, sb, if in_flow { 48 } else { 32 }),
+    );
+    ctx.fill_circle(
+        Point::new(sun_x, sun_y),
+        min_dim * 0.14,
+        Color::rgba(255, 244, 206, if is_eclipse { 95 } else { 68 }),
+    );
+    let ray_count: usize = match quality {
+        GraphicsQuality::High => 9,
+        GraphicsQuality::Medium => 6,
+        GraphicsQuality::Low => 3,
+    };
+    for ray_idx in 0..ray_count {
+        let phase: f32 = anim_time * 0.14 + (ray_idx as f32 / ray_count as f32) * TAU;
+        let spread: f32 = phase.sin() * 0.52 * vp_w;
+        let half_w: f32 = 24.0 + phase.cos().abs() * 44.0;
+        let ray_alpha: u8 = if in_flow { 24 } else { 14 };
+        ctx.fill_triangle(
+            Point::new(sun_x, sun_y),
+            Point::new(sun_x + spread - half_w, vp_h),
+            Point::new(sun_x + spread + half_w, vp_h),
+            Color::rgba(sr, sg, sb, ray_alpha),
+        );
     }
-    let sat_count: usize = if in_flow { 6 } else { 4 };
-    let mut sat_pts: [Point; 6] = [center; 6];
-    for (idx, sat_slot) in sat_pts.iter_mut().enumerate().take(sat_count) {
-        let ang: f32 = anim_time * (spin_speed * 1.12) + (idx as f32 / sat_count as f32) * TAU;
-        *sat_slot = Point::new(cx + ang.cos() * bezel_r, cy + ang.sin() * bezel_r);
-    }
-    for idx in 0..sat_count {
-        let next: usize = (idx + 1) % sat_count;
-        ctx.draw_line(
-            sat_pts[idx],
-            sat_pts[next],
-            0.9,
-            Color::rgba(255, 236, 176, if in_flow { 64 } else { 36 }),
+    let disc_r: f32 = (min_dim * 0.088).clamp(28.0, 68.0);
+    if is_eclipse {
+        ctx.fill_circle(
+            Point::new(sun_x, sun_y),
+            disc_r * 1.24,
+            Color::rgba(255, 214, 118, 128),
         );
         ctx.fill_circle(
-            sat_pts[idx],
-            5.8,
-            Color::rgba(
-                ring_col.get_red(),
-                ring_col.get_green(),
-                ring_col.get_blue(),
-                92,
-            ),
+            Point::new(sun_x, sun_y),
+            disc_r * 1.07,
+            Color::rgba(255, 248, 224, 242),
         );
-        draw_diamond_stud(ctx, sat_pts[idx], 3.2, Color::rgba(255, 250, 228, 248));
-    }
-    let squash_x: f32 = 1.0 + kick * 0.12;
-    let squash_y: f32 = 1.0 - kick * 0.09;
-    let sides: usize = 12;
-    let rot: f32 = anim_time * 0.26;
-    let mut girdle: [Point; 12] = [center; 12];
-    let mut star_ring: [Point; 12] = [center; 12];
-    let mut table_ring: [Point; 12] = [center; 12];
-    for idx in 0..sides {
-        let a_girdle: f32 = rot + (idx as f32 / sides as f32) * TAU;
-        let a_star: f32 = rot + ((idx as f32 + 0.5) / sides as f32) * TAU;
-        girdle[idx] = Point::new(
-            cx + a_girdle.cos() * radius * squash_x,
-            cy + a_girdle.sin() * radius * squash_y,
-        );
-        star_ring[idx] = Point::new(
-            cx + a_star.cos() * radius * 0.72 * squash_x,
-            cy + a_star.sin() * radius * 0.72 * squash_y,
-        );
-        table_ring[idx] = Point::new(
-            cx + a_girdle.cos() * radius * 0.44 * squash_x,
-            cy + a_girdle.sin() * radius * 0.44 * squash_y,
-        );
-    }
-    let (base_r, base_g, base_b): (f32, f32, f32) = if danger {
-        (242.0, 78.0, 62.0)
-    } else if in_flow {
-        (254.0, 200.0, 64.0)
-    } else {
-        (214.0, 162.0, 64.0)
-    };
-    for idx in 0..sides {
-        let next: usize = (idx + 1) % sides;
-        let mid_ang: f32 = rot + ((idx as f32 + 0.5) / sides as f32) * TAU;
-        let ndotl: f32 =
-            ((-0.66 * mid_ang.cos() - 0.75 * mid_ang.sin()) * 0.5 + 0.5).clamp(0.0, 1.0);
-        let disp: f32 = (mid_ang * 3.0 + anim_time * 1.9).sin() * 18.0;
-        let sh_outer: f32 = 0.38 + ndotl * 0.82;
-        ctx.fill_triangle(
-            girdle[idx],
-            girdle[next],
-            star_ring[idx],
-            Color::rgba(
-                (base_r * sh_outer + disp).clamp(0.0, 255.0) as u8,
-                (base_g * sh_outer).clamp(0.0, 255.0) as u8,
-                (base_b * sh_outer - disp * 0.8 + 16.0).clamp(0.0, 255.0) as u8,
-                250,
-            ),
-        );
-        let sh_upper: f32 = (0.48 + ndotl * 0.84).min(1.34);
-        ctx.fill_triangle(
-            girdle[next],
-            star_ring[idx],
-            table_ring[next],
-            Color::rgba(
-                (base_r * sh_upper).clamp(0.0, 255.0) as u8,
-                (base_g * sh_upper + disp * 0.4).clamp(0.0, 255.0) as u8,
-                (base_b * sh_upper + 18.0).clamp(0.0, 255.0) as u8,
-                252,
-            ),
-        );
-        ctx.fill_triangle(
-            girdle[idx],
-            table_ring[idx],
-            star_ring[idx],
-            Color::rgba(
-                (base_r * (sh_outer * 0.92)).clamp(0.0, 255.0) as u8,
-                (base_g * (sh_outer * 0.94)).clamp(0.0, 255.0) as u8,
-                (base_b * sh_outer + 26.0).clamp(0.0, 255.0) as u8,
-                250,
-            ),
-        );
-        ctx.fill_triangle(
-            star_ring[idx],
-            table_ring[idx],
-            table_ring[next],
-            Color::rgba(
-                (base_r * (0.64 + ndotl * 0.68)).clamp(0.0, 255.0) as u8,
-                (base_g * (0.64 + ndotl * 0.68)).clamp(0.0, 255.0) as u8,
-                (base_b * (0.72 + ndotl * 0.68) + 28.0).clamp(0.0, 255.0) as u8,
-                254,
-            ),
-        );
-        let table_sh: f32 = 0.82 + ndotl * 0.48;
-        ctx.fill_triangle(
-            center,
-            table_ring[idx],
-            table_ring[next],
-            Color::rgba(
-                (base_r * table_sh).clamp(0.0, 255.0) as u8,
-                (base_g * table_sh + 12.0).clamp(0.0, 255.0) as u8,
-                (base_b * table_sh + 38.0).clamp(0.0, 255.0) as u8,
-                255,
-            ),
-        );
+        ctx.fill_circle(Point::new(sun_x, sun_y), disc_r, Color::rgb(9, 7, 18));
+        let flare_ang: f32 = -0.65 + (anim_time * 0.45).sin() * 0.08;
+        let fx: f32 = sun_x + flare_ang.cos() * disc_r * 1.04;
+        let fy: f32 = sun_y + flare_ang.sin() * disc_r * 1.04;
+        ctx.fill_circle(Point::new(fx, fy), 9.0, Color::rgba(255, 252, 232, 235));
         ctx.draw_line(
-            girdle[idx],
-            girdle[next],
+            Point::new(fx - 26.0, fy),
+            Point::new(fx + 26.0, fy),
             1.6,
-            Color::rgba(255, 246, 206, 198),
+            Color::rgba(255, 244, 198, 200),
         );
         ctx.draw_line(
-            girdle[idx],
-            star_ring[idx],
-            0.95,
-            Color::rgba(255, 248, 224, 112),
+            Point::new(fx, fy - 26.0),
+            Point::new(fx, fy + 26.0),
+            1.6,
+            Color::rgba(255, 244, 198, 200),
         );
-        ctx.draw_line(
-            star_ring[idx],
-            table_ring[idx],
-            0.9,
-            Color::rgba(255, 250, 232, 124),
+    } else {
+        ctx.fill_circle(
+            Point::new(sun_x, sun_y),
+            disc_r * 1.05,
+            Color::rgba(255, 242, 188, 148),
         );
-        ctx.draw_line(
-            table_ring[idx],
-            table_ring[next],
-            1.1,
-            Color::rgba(255, 252, 236, 152),
+        ctx.fill_circle(
+            Point::new(sun_x, sun_y),
+            disc_r * 0.72,
+            Color::rgba(255, 250, 224, 210),
         );
     }
-    let flare_x: f32 = cx - radius * 0.25;
-    let flare_y: f32 = cy - radius * 0.27;
-    ctx.fill_circle(
-        Point::new(flare_x, flare_y),
-        radius * 0.19,
-        Color::rgba(255, 252, 238, 126),
+    let star_count: usize = match quality {
+        GraphicsQuality::High => 42,
+        GraphicsQuality::Medium => 26,
+        GraphicsQuality::Low => 14,
+    };
+    let mut star_pts: [Point; 12] = [Point::new(0.0, 0.0); 12];
+    let sky_h: f32 = (vp_h * 0.62).max(64.0);
+    for idx in 0..star_count {
+        let fidx: f32 = idx as f32;
+        let speed: f32 = 1.8 + (idx % 4) as f32 * 1.4;
+        let sx: f32 = ((fidx * 223.7 + anim_time * speed) % vp_w).clamp(4.0, (vp_w - 4.0).max(5.0));
+        let sy: f32 = ((fidx * 89.3 + (anim_time * 0.25 + fidx).sin() * 10.0).rem_euclid(sky_h))
+            .clamp(4.0, (vp_h - 4.0).max(5.0));
+        let pt: Point = Point::new(sx, sy);
+        if idx < star_pts.len() {
+            star_pts[idx] = pt;
+        }
+        let twinkle: f32 = (anim_time * 2.3 + fidx * 1.7).sin().abs();
+        let alpha: u8 = ((40.0 + twinkle * 192.0) * (0.45 + alt_t * 0.55)).clamp(0.0, 255.0) as u8;
+        let is_hero: bool = idx % 7 == 0;
+        let rad: f32 = if is_hero {
+            2.2
+        } else {
+            0.95 + (idx % 3) as f32 * 0.5
+        };
+        let col: Color = if in_flow || idx % 3 == 0 {
+            Color::rgba(255, 232, 152, alpha)
+        } else {
+            Color::rgba(202, 226, 255, alpha)
+        };
+        ctx.fill_circle(pt, rad, col);
+        if is_hero && twinkle > 0.62 {
+            let spark: f32 = 4.6 + twinkle * 2.6;
+            ctx.draw_line(
+                Point::new(sx - spark, sy),
+                Point::new(sx + spark, sy),
+                0.95,
+                col,
+            );
+            ctx.draw_line(
+                Point::new(sx, sy - spark),
+                Point::new(sx, sy + spark),
+                0.95,
+                col,
+            );
+        }
+    }
+    let max_const_sq: f32 = (vp_w * 0.26) * (vp_w * 0.26);
+    let const_col: Color = Color::rgba(220, 232, 255, if is_eclipse { 48 } else { 24 });
+    for pair in 0..6_usize {
+        let p0: Point = star_pts[pair * 2];
+        let p1: Point = star_pts[pair * 2 + 1];
+        let dx: f32 = p0.get_x() - p1.get_x();
+        let dy: f32 = p0.get_y() - p1.get_y();
+        if dx * dx + dy * dy < max_const_sq {
+            ctx.draw_line(p0, p1, 0.85, const_col);
+        }
+    }
+    let parallax_shift: f32 = alt_t * 28.0;
+    let far_col: Color = Color::rgba(
+        (mid_rgb.0 * 0.55) as u8,
+        (mid_rgb.1 * 0.55) as u8,
+        (mid_rgb.2 * 0.65) as u8,
+        215,
     );
-    ctx.fill_circle(
-        Point::new(flare_x - radius * 0.03, flare_y - radius * 0.03),
-        radius * 0.075,
-        Color::rgba(255, 255, 255, 228),
+    ctx.fill_triangle(
+        Point::new(vp_w * 0.14, vp_h * 0.44 + parallax_shift * 0.5),
+        Point::new(-60.0, vp_h),
+        Point::new(vp_w * 0.48, vp_h),
+        far_col,
     );
-    let glint_len: f32 = radius * (0.20 + (anim_time * 3.4).sin().abs() * 0.08);
+    ctx.fill_triangle(
+        Point::new(vp_w * 0.86, vp_h * 0.42 + parallax_shift * 0.5),
+        Point::new(vp_w * 0.52, vp_h),
+        Point::new(vp_w + 60.0, vp_h),
+        far_col,
+    );
+    let mid_left_col: Color = Color::rgba(
+        (mid_rgb.0 * 0.36 + 10.0) as u8,
+        (mid_rgb.1 * 0.36 + 10.0) as u8,
+        (mid_rgb.2 * 0.46 + 14.0) as u8,
+        232,
+    );
+    let mid_right_col: Color = Color::rgba(
+        (mid_rgb.0 * 0.44 + 14.0) as u8,
+        (mid_rgb.1 * 0.40 + 12.0) as u8,
+        (mid_rgb.2 * 0.50 + 16.0) as u8,
+        232,
+    );
+    let ridge_l_y: f32 = vp_h * 0.52 + parallax_shift * 0.7;
+    let ridge_r_y: f32 = vp_h * 0.50 + parallax_shift * 0.7;
+    ctx.fill_triangle(
+        Point::new(vp_w * 0.24, ridge_l_y),
+        Point::new(-40.0, vp_h),
+        Point::new(vp_w * 0.56, vp_h),
+        mid_left_col,
+    );
+    ctx.fill_triangle(
+        Point::new(vp_w * 0.76, ridge_r_y),
+        Point::new(vp_w * 0.44, vp_h),
+        Point::new(vp_w + 40.0, vp_h),
+        mid_right_col,
+    );
+    let temple_rim: Color = Color::rgba(sr, sg, sb, 165);
+    draw_greek_temple_silhouette(
+        ctx,
+        Point::new(vp_w * 0.24, ridge_l_y + 2.0),
+        (vp_w * 0.055).clamp(44.0, 74.0),
+        mid_left_col,
+        temple_rim,
+    );
+    draw_greek_temple_silhouette(
+        ctx,
+        Point::new(vp_w * 0.76, ridge_r_y + 2.0),
+        (vp_w * 0.048).clamp(38.0, 66.0),
+        mid_right_col,
+        temple_rim,
+    );
+    if alt_t >= 0.36 {
+        let cloud_a: u8 = (((alt_t - 0.36) / 0.64).clamp(0.0, 1.0) * 62.0) as u8;
+        let cloud_y: f32 = vp_h * 0.74;
+        for c_idx in 0..8 {
+            let drift: f32 = (anim_time * (8.0 + (c_idx % 3) as f32 * 4.0) + c_idx as f32 * 195.0)
+                % (vp_w + 240.0)
+                - 120.0;
+            let rad: f32 = 46.0 + (c_idx % 3) as f32 * 24.0;
+            ctx.fill_circle(
+                Point::new(drift, cloud_y + ((c_idx % 2) as f32) * 26.0),
+                rad,
+                Color::rgba(sr, sg, sb, cloud_a),
+            );
+        }
+    }
+    ctx.fill_triangle(
+        Point::new(peak_x, peak_y),
+        Point::new(vp_w * 0.08, vp_h),
+        Point::new(peak_x, vp_h),
+        Color::rgba(14, 17, 29, 244),
+    );
+    ctx.fill_triangle(
+        Point::new(peak_x, peak_y),
+        Point::new(peak_x, vp_h),
+        Point::new(vp_w * 0.92, vp_h),
+        Color::rgba(28, 32, 48, 244),
+    );
     ctx.draw_line(
-        Point::new(flare_x - glint_len, flare_y),
-        Point::new(flare_x + glint_len, flare_y),
-        1.2,
-        Color::rgba(255, 255, 248, 210),
+        Point::new(vp_w * 0.08, vp_h),
+        Point::new(peak_x, peak_y),
+        2.2,
+        Color::rgba(sr, sg, sb, if in_flow { 210 } else { 145 }),
     );
     ctx.draw_line(
-        Point::new(flare_x, flare_y - glint_len),
-        Point::new(flare_x, flare_y + glint_len),
-        1.2,
-        Color::rgba(255, 255, 248, 210),
+        Point::new(peak_x, peak_y),
+        Point::new(vp_w * 0.92, vp_h),
+        1.8,
+        Color::rgba(255, 232, 158, if in_flow { 168 } else { 105 }),
+    );
+    let trail_start: Point = Point::new(vp_w * 0.30, vp_h * 0.90);
+    let trail_peak: Point = Point::new(peak_x, peak_y + 12.0);
+    ctx.draw_line(trail_start, trail_peak, 2.0, Color::rgba(255, 214, 102, 52));
+    for gate in [0.25_f32, 0.50, 0.75, 1.0] {
+        let gx: f32 = trail_start.get_x() + (trail_peak.get_x() - trail_start.get_x()) * gate;
+        let gy: f32 = trail_start.get_y() + (trail_peak.get_y() - trail_start.get_y()) * gate;
+        let reached: bool = alt_t >= gate;
+        if reached {
+            let flame_r: f32 = 7.5 + (anim_time * 6.0 + gate * 9.0).sin().abs() * 3.0;
+            ctx.fill_circle(Point::new(gx, gy), flame_r, Color::rgba(255, 198, 72, 115));
+        }
+        draw_diamond_stud(
+            ctx,
+            Point::new(gx, gy),
+            if gate >= 0.99 { 5.8 } else { 3.8 },
+            if reached {
+                Color::rgba(255, 242, 162, 248)
+            } else {
+                Color::rgba(255, 214, 112, 92)
+            },
+        );
+    }
+    if alt_t > 0.01 {
+        let cur_x: f32 = trail_start.get_x() + (trail_peak.get_x() - trail_start.get_x()) * alt_t;
+        let cur_y: f32 = trail_start.get_y() + (trail_peak.get_y() - trail_start.get_y()) * alt_t;
+        ctx.draw_line(
+            trail_start,
+            Point::new(cur_x, cur_y),
+            3.2,
+            Color::rgba(sr, sg, sb, 205),
+        );
+        ctx.fill_circle(Point::new(cur_x, cur_y), 8.5, Color::rgba(sr, sg, sb, 115));
+        ctx.fill_circle(
+            Point::new(cur_x, cur_y),
+            3.8,
+            Color::rgba(255, 252, 232, 250),
+        );
+    }
+    let mote_count: usize = match quality {
+        GraphicsQuality::High => 22,
+        GraphicsQuality::Medium => 12,
+        GraphicsQuality::Low => 6,
+    };
+    let is_ember_zone: bool = alt_t < 0.45 || weather == WeatherKind::AshStorm;
+    for idx in 0..mote_count {
+        let fidx: f32 = idx as f32;
+        let mx: f32 = ((fidx * 173.1 + anim_time * (22.0 + (idx % 4) as f32 * 9.0)) % vp_w)
+            .clamp(4.0, (vp_w - 4.0).max(5.0));
+        let my: f32 = (vp_h
+            - ((fidx * 117.7 + anim_time * (36.0 + (idx % 3) as f32 * 18.0)) % vp_h))
+            .clamp(4.0, (vp_h - 4.0).max(5.0));
+        let alpha: u8 = (70.0 + (anim_time * 3.2 + fidx).sin().abs() * 145.0) as u8;
+        let col: Color = if is_ember_zone {
+            Color::rgba(255, 132, 56, alpha)
+        } else {
+            Color::rgba(255, 232, 138, alpha)
+        };
+        ctx.fill_circle(Point::new(mx, my), 1.6 + (idx % 2) as f32 * 0.9, col);
+    }
+}
+
+/// Draws the animated heroic Sisyphus silhouette leaning into the sculpted boulder along the mountain slope.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Point` - Center of the boulder on the ramp.
+/// - `f32` - Boulder radius in logical pixels.
+/// - `f32` - Slope incline angle in radians.
+/// - `&StoneVisual` - Live boulder and animation parameters.
+fn draw_sisyphus_figure(
+    ctx: &mut GameRenderContext<'_>,
+    center: Point,
+    rad: f32,
+    slope_rad: f32,
+    vis: &StoneVisual,
+) {
+    let tx: f32 = slope_rad.cos();
+    let ty: f32 = -slope_rad.sin();
+    let nx: f32 = -slope_rad.sin();
+    let ny: f32 = -slope_rad.cos();
+    let scale: f32 = (rad / 58.0).clamp(0.62, 1.38);
+    let foot_dist: f32 = rad * 1.72;
+    let ground_cx: f32 = center.get_x() - nx * (rad * 0.94);
+    let ground_cy: f32 = center.get_y() - ny * (rad * 0.94);
+    let base_x: f32 = ground_cx - tx * foot_dist;
+    let base_y: f32 = ground_cy - ty * foot_dist;
+    let stride_wave: f32 = vis.get_stride_anim().sin();
+    let brace_crouch: f32 = if vis.get_rollback_active() { 0.80 } else { 1.0 };
+    let hip_x: f32 = base_x + tx * (10.0 * scale) + nx * (28.0 * scale * brace_crouch);
+    let hip_y: f32 = base_y + ty * (10.0 * scale) + ny * (28.0 * scale * brace_crouch);
+    let shoulder_x: f32 = hip_x + tx * (24.0 * scale) + nx * (20.0 * scale * brace_crouch);
+    let shoulder_y: f32 = hip_y + ty * (24.0 * scale) + ny * (20.0 * scale * brace_crouch);
+    let head_x: f32 = shoulder_x + tx * (9.0 * scale) + nx * (10.0 * scale);
+    let head_y: f32 = shoulder_y + ty * (9.0 * scale) + ny * (10.0 * scale);
+    let hand_x: f32 = center.get_x() - tx * (rad * 0.88) + nx * (rad * 0.14);
+    let hand_y: f32 = center.get_y() - ty * (rad * 0.88) + ny * (rad * 0.14);
+    let front_foot_x: f32 = base_x + tx * ((16.0 + stride_wave * 9.0) * scale);
+    let front_foot_y: f32 = base_y + ty * ((16.0 + stride_wave * 9.0) * scale);
+    let back_foot_x: f32 = base_x - tx * ((16.0 + stride_wave * 8.0) * scale);
+    let back_foot_y: f32 = base_y - ty * ((16.0 + stride_wave * 8.0) * scale);
+    let flutter: f32 =
+        (vis.get_anim_time() * if vis.get_in_surge() { 15.0 } else { 7.5 }).sin() * (10.0 * scale);
+    let cape_tip_a: Point = Point::new(
+        shoulder_x - tx * (46.0 * scale) + nx * (7.0 * scale + flutter),
+        shoulder_y - ty * (46.0 * scale) + ny * (7.0 * scale + flutter),
+    );
+    let cape_tip_b: Point = Point::new(
+        hip_x - tx * (38.0 * scale) - nx * (6.0 * scale - flutter * 0.7),
+        hip_y - ty * (38.0 * scale) - ny * (6.0 * scale - flutter * 0.7),
+    );
+    let cape_col: Color = if vis.get_rollback_active() {
+        Color::rgba(236, 66, 54, 240)
+    } else if vis.get_in_surge() {
+        Color::rgba(255, 206, 72, 246)
+    } else if vis.get_in_flow() {
+        Color::rgba(232, 132, 44, 238)
+    } else {
+        Color::rgba(196, 52, 44, 236)
+    };
+    ctx.fill_triangle(
+        Point::new(shoulder_x, shoulder_y),
+        cape_tip_a,
+        cape_tip_b,
+        cape_col,
+    );
+    ctx.draw_line(
+        Point::new(shoulder_x, shoulder_y),
+        cape_tip_a,
+        1.8,
+        Color::rgba(255, 232, 146, 224),
+    );
+    let body_col: Color = Color::rgba(26, 20, 30, 255);
+    let rim_col: Color = if vis.get_rollback_active() {
+        Color::rgba(255, 118, 96, 250)
+    } else if vis.get_in_surge() || vis.get_in_flow() {
+        Color::rgba(255, 236, 152, 250)
+    } else {
+        Color::rgba(255, 212, 128, 242)
+    };
+    let limb_w: f32 = (7.4 * scale).max(4.4);
+    ctx.draw_line(
+        Point::new(hip_x, hip_y),
+        Point::new(back_foot_x, back_foot_y),
+        limb_w + 2.6,
+        rim_col,
+    );
+    ctx.draw_line(
+        Point::new(hip_x, hip_y),
+        Point::new(front_foot_x, front_foot_y),
+        limb_w * 1.08 + 2.6,
+        rim_col,
+    );
+    ctx.draw_line(
+        Point::new(hip_x, hip_y),
+        Point::new(shoulder_x, shoulder_y),
+        limb_w * 1.55 + 3.0,
+        rim_col,
+    );
+    ctx.draw_line(
+        Point::new(shoulder_x, shoulder_y),
+        Point::new(hand_x, hand_y),
+        limb_w * 0.94 + 2.6,
+        rim_col,
+    );
+    ctx.draw_line(
+        Point::new(hip_x, hip_y),
+        Point::new(back_foot_x, back_foot_y),
+        limb_w,
+        body_col,
+    );
+    ctx.draw_line(
+        Point::new(hip_x, hip_y),
+        Point::new(front_foot_x, front_foot_y),
+        limb_w * 1.08,
+        body_col,
+    );
+    ctx.draw_line(
+        Point::new(hip_x, hip_y),
+        Point::new(shoulder_x, shoulder_y),
+        limb_w * 1.55,
+        body_col,
+    );
+    ctx.draw_line(
+        Point::new(shoulder_x, shoulder_y),
+        Point::new(hand_x, hand_y),
+        limb_w * 0.94,
+        body_col,
+    );
+    ctx.fill_circle(Point::new(head_x, head_y), 10.6 * scale, rim_col);
+    ctx.fill_circle(Point::new(head_x, head_y), 8.8 * scale, body_col);
+    ctx.fill_circle(
+        Point::new(head_x + nx * 2.2, head_y + ny * 2.2),
+        3.6 * scale,
+        rim_col,
+    );
+    ctx.fill_circle(
+        Point::new(front_foot_x, front_foot_y),
+        3.2 * scale,
+        Color::rgba(255, 224, 132, 192),
     );
 }
 
-/// Populates drawer hitboxes (`asset_btns`, `school_btns`, `ascend_btn`, `buy_shard_btn`, `sell_shard_btn`) for the active mobile tab while hiding inactive tabs' hitboxes.
+/// Renders the monumental inclined mountain slope ramp, sculpted runic boulder, animated Sisyphus figure, and Stride Rhythm timing astrolabe.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Rect` - Arena bounds rectangle.
+/// - `&IconAtlas` - Pre-baked art atlas supplying sculpted zone boulders.
+/// - `StoneVisual` - Live boulder, slope, Sisyphus, and rhythm parameters.
+fn draw_slope_diorama(
+    ctx: &mut GameRenderContext<'_>,
+    arena: Rect,
+    icons: &IconAtlas,
+    vis: StoneVisual,
+) {
+    let center: Point = vis.get_center();
+    let rad: f32 = vis.get_radius();
+    let slope_rad: f32 = vis.get_slope_deg().to_radians();
+    let tx: f32 = slope_rad.cos();
+    let ty: f32 = -slope_rad.sin();
+    let nx: f32 = -slope_rad.sin();
+    let ny: f32 = -slope_rad.cos();
+    let contact_x: f32 = center.get_x() - nx * (rad * 0.94);
+    let contact_y: f32 = center.get_y() - ny * (rad * 0.94);
+    let span: f32 = (arena.get_width() * 0.72).max(180.0);
+    let p_low: Point = Point::new(contact_x - tx * span, contact_y - ty * span);
+    let p_high: Point = Point::new(contact_x + tx * span, contact_y + ty * span);
+    let floor_y: f32 = arena.bottom() - 8.0;
+    let p_low_base: Point = Point::new(p_low.get_x().max(arena.get_x() + 4.0), floor_y);
+    let p_high_base: Point = Point::new(p_high.get_x().min(arena.right() - 4.0), floor_y);
+    let clamped_low: Point = Point::new(
+        p_low
+            .get_x()
+            .clamp(arena.get_x() + 4.0, arena.right() - 4.0),
+        p_low.get_y().clamp(arena.get_y() + 42.0, floor_y),
+    );
+    let clamped_high: Point = Point::new(
+        p_high
+            .get_x()
+            .clamp(arena.get_x() + 4.0, arena.right() - 4.0),
+        p_high.get_y().clamp(arena.get_y() + 42.0, floor_y),
+    );
+    let slope_fill: Color = match vis.get_zone() {
+        MountainZone::TartarusFoothills => Color::rgba(26, 15, 18, 208),
+        MountainZone::ScorchedRidge => Color::rgba(32, 22, 20, 208),
+        MountainZone::CloudSpire => Color::rgba(28, 34, 52, 204),
+        MountainZone::OlympusThreshold => Color::rgba(18, 14, 34, 214),
+    };
+    ctx.fill_triangle(clamped_low, clamped_high, p_high_base, slope_fill);
+    ctx.fill_triangle(clamped_low, p_high_base, p_low_base, slope_fill);
+    let accent: Color = if vis.get_rollback_active() {
+        Color::rgba(255, 72, 62, 248)
+    } else if vis.get_in_surge() {
+        Color::rgba(255, 226, 98, 250)
+    } else {
+        vis.get_zone().accent_color()
+    };
+    ctx.draw_line(
+        Point::new(clamped_low.get_x(), clamped_low.get_y() + 14.0),
+        Point::new(clamped_high.get_x(), clamped_high.get_y() + 14.0),
+        1.2,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 58),
+    );
+    ctx.draw_line(
+        Point::new(clamped_low.get_x(), clamped_low.get_y() + 34.0),
+        Point::new(clamped_high.get_x(), clamped_high.get_y() + 34.0),
+        1.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 34),
+    );
+    ctx.draw_line(
+        clamped_low,
+        clamped_high,
+        3.4,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 228),
+    );
+    for step_idx in 0..7 {
+        let f: f32 = (step_idx as f32 + 0.5) / 7.0;
+        let sx: f32 = clamped_low.get_x() + (clamped_high.get_x() - clamped_low.get_x()) * f;
+        let sy: f32 = clamped_low.get_y() + (clamped_high.get_y() - clamped_low.get_y()) * f;
+        ctx.draw_line(
+            Point::new(sx, sy + 2.0),
+            Point::new(sx - nx * 18.0, (sy - ny * 18.0).min(floor_y)),
+            1.4,
+            Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 92),
+        );
+    }
+    ctx.fill_circle(
+        Point::new(contact_x, contact_y + 2.0),
+        rad * 0.44,
+        Color::rgba(4, 5, 10, 152),
+    );
+    let cx: f32 = center.get_x();
+    let cy: f32 = center.get_y();
+    let danger: bool = vis.get_risk_pct() > 7.5 || vis.get_rollback_active();
+    let aura_col: Color = if danger {
+        Color::rgba(255, 78, 62, 58)
+    } else if vis.get_in_surge() {
+        Color::rgba(255, 224, 92, 74)
+    } else if vis.get_in_flow() {
+        Color::rgba(255, 210, 82, 48)
+    } else {
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 34)
+    };
+    ctx.fill_circle(center, rad * 1.44, aura_col);
+    if vis.get_show_rhythm_guide() {
+        let ring_r: f32 = rad * 1.24;
+        let segs: usize = 40;
+        let half_w: f32 = if vis.get_wide_rhythm() { 0.22 } else { 0.15 };
+        for s in 0..segs {
+            let f0: f32 = s as f32 / segs as f32;
+            let f1: f32 = (s + 1) as f32 / segs as f32;
+            let a0: f32 = f0 * TAU - TAU * 0.25;
+            let a1: f32 = f1 * TAU - TAU * 0.25;
+            let in_sweet: bool = ((f0 + f1) * 0.5 - 0.5).abs() <= half_w;
+            let seg_col: Color = if in_sweet {
+                Color::rgba(255, 226, 98, 236)
+            } else {
+                Color::rgba(176, 202, 236, 46)
+            };
+            ctx.draw_line(
+                Point::new(cx + a0.cos() * ring_r, cy + a0.sin() * ring_r),
+                Point::new(cx + a1.cos() * ring_r, cy + a1.sin() * ring_r),
+                if in_sweet { 3.6 } else { 1.2 },
+                seg_col,
+            );
+        }
+        let cursor_ang: f32 = vis.get_stride_phase() * TAU - TAU * 0.25;
+        let cursor_pt: Point = Point::new(
+            cx + cursor_ang.cos() * ring_r,
+            cy + cursor_ang.sin() * ring_r,
+        );
+        let in_sweet_now: bool = (vis.get_stride_phase() - 0.5).abs() <= half_w;
+        ctx.fill_circle(
+            cursor_pt,
+            if in_sweet_now { 9.5 } else { 6.2 },
+            if in_sweet_now {
+                Color::rgba(255, 224, 96, 148)
+            } else {
+                Color::rgba(148, 212, 255, 92)
+            },
+        );
+        draw_diamond_stud(
+            ctx,
+            cursor_pt,
+            if in_sweet_now { 5.4 } else { 3.6 },
+            Color::rgba(255, 252, 234, 252),
+        );
+    }
+    let squash_x: f32 = 1.0 + vis.get_kick() * 0.11;
+    let squash_y: f32 = 1.0 - vis.get_kick() * 0.08;
+    let draw_w: f32 = rad * 2.16 * squash_x;
+    let draw_h: f32 = rad * 2.16 * squash_y;
+    ctx.draw_image(
+        Rect::new(cx - draw_w * 0.5, cy - draw_h * 0.5, draw_w, draw_h),
+        icons.boulder(vis.get_zone()),
+    );
+    let rot: f32 = vis.get_boulder_rot();
+    let stud_col: Color = if danger {
+        Color::rgba(255, 118, 92, 220)
+    } else if vis.get_in_surge() || vis.get_in_flow() {
+        Color::rgba(255, 244, 178, 235)
+    } else {
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 195)
+    };
+    for idx in 0..6 {
+        let a: f32 = rot + (idx as f32 / 6.0) * TAU;
+        let (sa, ca): (f32, f32) = a.sin_cos();
+        let p_rim: Point = Point::new(cx + ca * rad * 0.80, cy + sa * rad * 0.80);
+        draw_diamond_stud(ctx, p_rim, if idx % 2 == 0 { 3.4 } else { 2.2 }, stud_col);
+    }
+    draw_sisyphus_figure(ctx, center, rad, slope_rad, &vis);
+}
+
+/// Computes Title screen button rectangles (`continue_or_start`, `new_run`, `codex`, `settings`, `help`).
+///
+/// # Arguments
+///
+/// - `Rect` - Safe-area content rectangle.
+/// - `bool` - Whether a persisted resumable run exists.
+///
+/// # Returns
+///
+/// - `(Rect, Rect, Rect, Rect, Rect)` - Button layout rectangles.
+fn title_buttons(safe: Rect, has_saved_run: bool) -> (Rect, Rect, Rect, Rect, Rect) {
+    let cx: f32 = safe.get_x() + safe.get_width() * 0.5;
+    let compact: bool = safe.get_width() < 520.0 || safe.get_height() < 460.0;
+    let pri_h: f32 = if compact { 44.0 } else { 48.0 };
+    let sec_h: f32 = if compact { 36.0 } else { 40.0 };
+    let sec_y: f32 = safe.bottom() - sec_h - if compact { 8.0 } else { 18.0 };
+    let pri_y: f32 = sec_y - pri_h - 10.0;
+    let (primary_r, new_run_r): (Rect, Rect) = if has_saved_run {
+        let total_w: f32 = (safe.get_width() - 24.0).min(430.0);
+        let cont_w: f32 = total_w * 0.62;
+        let new_w: f32 = total_w - cont_w - 10.0;
+        let x0: f32 = cx - total_w * 0.5;
+        (
+            Rect::new(x0, pri_y, cont_w, pri_h),
+            Rect::new(x0 + cont_w + 10.0, pri_y, new_w, pri_h),
+        )
+    } else {
+        let w: f32 = (safe.get_width() - 24.0).clamp(210.0, 290.0);
+        (Rect::new(cx - w * 0.5, pri_y, w, pri_h), hidden_rect())
+    };
+    let row_w: f32 = (safe.get_width() - 24.0).min(460.0);
+    let gap: f32 = 8.0;
+    let btn_w: f32 = (row_w - gap * 2.0) / 3.0;
+    let sx0: f32 = cx - row_w * 0.5;
+    let codex_r: Rect = Rect::new(sx0, sec_y, btn_w, sec_h);
+    let settings_r: Rect = Rect::new(sx0 + btn_w + gap, sec_y, btn_w, sec_h);
+    let help_r: Rect = Rect::new(sx0 + (btn_w + gap) * 2.0, sec_y, btn_w, sec_h);
+    (primary_r, new_run_r, codex_r, settings_r, help_r)
+}
+
+/// Computes Pause overlay card and six action button rectangles (`resume`, `save`, `codex`, `settings`, `help`, `title`).
+///
+/// # Arguments
+///
+/// - `Rect` - Safe-area content rectangle.
+///
+/// # Returns
+///
+/// - `(Rect, [Rect; 6])` - Modal card rectangle and ordered button array.
+fn pause_modal_rects(safe: Rect) -> (Rect, [Rect; 6]) {
+    let cw: f32 = (safe.get_width() - 24.0).clamp(260.0, 390.0);
+    let ch: f32 = (safe.get_height() - 24.0).clamp(286.0, 366.0);
+    let cx: f32 = safe.get_x() + (safe.get_width() - cw) * 0.5;
+    let cy: f32 = safe.get_y() + (safe.get_height() - ch) * 0.5;
+    let card: Rect = Rect::new(cx, cy, cw, ch);
+    let bx: f32 = cx + 22.0;
+    let bw: f32 = cw - 44.0;
+    let top_y: f32 = cy + 60.0;
+    let bh: f32 = ((ch - 82.0) / 6.0 - 6.0).clamp(30.0, 42.0);
+    let step: f32 = bh + 7.0;
+    let btns: [Rect; 6] = [
+        Rect::new(bx, top_y, bw, bh),
+        Rect::new(bx, top_y + step, bw, bh),
+        Rect::new(bx, top_y + step * 2.0, bw, bh),
+        Rect::new(bx, top_y + step * 3.0, bw, bh),
+        Rect::new(bx, top_y + step * 4.0, bw, bh),
+        Rect::new(bx, top_y + step * 5.0, bw, bh),
+    ];
+    (card, btns)
+}
+
+/// Computes Help overlay card and back button rectangles.
+///
+/// # Arguments
+///
+/// - `Rect` - Safe-area content rectangle.
+///
+/// # Returns
+///
+/// - `(Rect, Rect)` - `(card_rect, back_button_rect)`.
+fn help_modal_rects(safe: Rect) -> (Rect, Rect) {
+    let cw: f32 = (safe.get_width() - 20.0).clamp(280.0, 780.0);
+    let ch: f32 = (safe.get_height() - 20.0).clamp(280.0, 480.0);
+    let cx: f32 = safe.get_x() + (safe.get_width() - cw) * 0.5;
+    let cy: f32 = safe.get_y() + (safe.get_height() - ch) * 0.5;
+    let card: Rect = Rect::new(cx, cy, cw, ch);
+    let bw: f32 = 176.0_f32.min(cw - 36.0);
+    let back: Rect = Rect::new(cx + (cw - bw) * 0.5, card.bottom() - 52.0, bw, 38.0);
+    (card, back)
+}
+
+/// Computes Codex modal geometry (`card`, `tab_btns`, `relic_btns`, `back_btn`).
+///
+/// # Arguments
+///
+/// - `Rect` - Safe-area content rectangle.
+///
+/// # Returns
+///
+/// - `(Rect, [Rect; 4], [Rect; 6], Rect)` - Modal container, 4 sub-tabs, 6 relic forge cards, and close button.
+fn codex_modal_rects(safe: Rect) -> (Rect, [Rect; 4], [Rect; 6], Rect) {
+    let cw: f32 = (safe.get_width() - 18.0).clamp(300.0, 860.0);
+    let ch: f32 = (safe.get_height() - 18.0).clamp(320.0, 464.0);
+    let cx: f32 = safe.get_x() + (safe.get_width() - cw) * 0.5;
+    let cy: f32 = safe.get_y() + (safe.get_height() - ch) * 0.5;
+    let card: Rect = Rect::new(cx, cy, cw, ch);
+    let tab_y: f32 = cy + 48.0;
+    let pad: f32 = 16.0;
+    let inner_w: f32 = cw - pad * 2.0;
+    let gap: f32 = 8.0;
+    let tw: f32 = (inner_w - gap * 3.0) / 4.0;
+    let tabs: [Rect; 4] = [
+        Rect::new(cx + pad, tab_y, tw, 32.0),
+        Rect::new(cx + pad + tw + gap, tab_y, tw, 32.0),
+        Rect::new(cx + pad + (tw + gap) * 2.0, tab_y, tw, 32.0),
+        Rect::new(cx + pad + (tw + gap) * 3.0, tab_y, tw, 32.0),
+    ];
+    let back_w: f32 = 176.0_f32.min(inner_w);
+    let back: Rect = Rect::new(cx + (cw - back_w) * 0.5, card.bottom() - 48.0, back_w, 36.0);
+    let grid_y: f32 = tab_y + 42.0;
+    let grid_h: f32 = (back.get_y() - grid_y - 46.0).max(150.0);
+    let cols: usize = if cw < 520.0 { 2 } else { 3 };
+    let rows: usize = 6 / cols;
+    let cell_w: f32 = (inner_w - gap * (cols - 1) as f32) / cols as f32;
+    let cell_h: f32 = (grid_h - gap * (rows - 1) as f32) / rows as f32;
+    let mut relics: [Rect; 6] = [hidden_rect(); 6];
+    for (idx, slot) in relics.iter_mut().enumerate() {
+        let col: usize = idx % cols;
+        let row: usize = idx / cols;
+        *slot = Rect::new(
+            cx + pad + col as f32 * (cell_w + gap),
+            grid_y + row as f32 * (cell_h + gap),
+            cell_w,
+            cell_h,
+        );
+    }
+    (card, tabs, relics, back)
+}
+
+/// Computes Settings modal geometry (`card`, `setting_btns[4]`, `back_btn`).
+///
+/// # Arguments
+///
+/// - `Rect` - Safe-area content rectangle.
+///
+/// # Returns
+///
+/// - `(Rect, [Rect; 4], Rect)` - Modal container, 4 setting toggle controls, and close button.
+fn settings_modal_rects(safe: Rect) -> (Rect, [Rect; 4], Rect) {
+    let cw: f32 = (safe.get_width() - 20.0).clamp(290.0, 660.0);
+    let ch: f32 = (safe.get_height() - 20.0).clamp(320.0, 456.0);
+    let cx: f32 = safe.get_x() + (safe.get_width() - cw) * 0.5;
+    let cy: f32 = safe.get_y() + (safe.get_height() - ch) * 0.5;
+    let card: Rect = Rect::new(cx, cy, cw, ch);
+    let btn_w: f32 = (cw * 0.34).clamp(112.0, 176.0);
+    let btn_x: f32 = card.right() - btn_w - 20.0;
+    let row_y0: f32 = cy + 62.0;
+    let step: f32 = 46.0;
+    let btns: [Rect; 4] = [
+        Rect::new(btn_x, row_y0, btn_w, 36.0),
+        Rect::new(btn_x, row_y0 + step, btn_w, 36.0),
+        Rect::new(btn_x, row_y0 + step * 2.0, btn_w, 36.0),
+        Rect::new(btn_x, row_y0 + step * 3.0, btn_w, 36.0),
+    ];
+    let back_w: f32 = 176.0_f32.min(cw - 40.0);
+    let back: Rect = Rect::new(cx + (cw - back_w) * 0.5, card.bottom() - 48.0, back_w, 36.0);
+    (card, btns, back)
+}
+
+/// Populates drawer hitboxes for the active mobile tab while hiding inactive controls off-screen.
 ///
 /// # Arguments
 ///
@@ -873,16 +1553,18 @@ fn draw_celestial_stone(ctx: &mut GameRenderContext<'_>, vis: StoneVisual) {
 ///
 /// # Returns
 ///
-/// - `([Rect; 4], [Rect; 4], Rect, Rect, Rect)` - `(asset_btns, school_btns, ascend_btn, buy_shard_btn, sell_shard_btn)`.
+/// - `([Rect; 4], [Rect; 5], Rect, Rect, Rect, Rect, Rect)` - `(assets, schools, ascend, buy, sell, short, open_forge)`.
 fn compute_mobile_drawer_hitboxes(
     drawer: Rect,
     tab: MobileTab,
-) -> ([Rect; 4], [Rect; 4], Rect, Rect, Rect) {
+) -> ([Rect; 4], [Rect; 5], Rect, Rect, Rect, Rect, Rect) {
     let mut asset_btns: [Rect; 4] = [hidden_rect(); 4];
-    let mut school_btns: [Rect; 4] = [hidden_rect(); 4];
+    let mut school_btns: [Rect; 5] = [hidden_rect(); 5];
     let mut ascend_btn: Rect = hidden_rect();
     let mut buy_shard_btn: Rect = hidden_rect();
     let mut sell_shard_btn: Rect = hidden_rect();
+    let mut short_hedge_btn: Rect = hidden_rect();
+    let mut open_forge_btn: Rect = hidden_rect();
     let inner_x: f32 = drawer.get_x() + 10.0;
     let inner_w: f32 = (drawer.get_width() - 20.0).max(160.0);
     let top_y: f32 = drawer.get_y() + 34.0;
@@ -900,29 +1582,36 @@ fn compute_mobile_drawer_hitboxes(
             ];
         }
         MobileTab::Market => {
-            let btn_h: f32 = 44.0_f32.min((avail_h * 0.30).max(38.0));
+            let btn_h: f32 = 42.0_f32.min((avail_h * 0.28).max(36.0));
             let btn_y: f32 = drawer.get_y() + drawer.get_height() - btn_h - 10.0;
-            let btn_w: f32 = ((inner_w - 8.0) * 0.5).max(72.0);
+            let gap: f32 = 6.0;
+            let btn_w: f32 = ((inner_w - gap * 2.0) / 3.0).max(52.0);
             buy_shard_btn = Rect::new(inner_x, btn_y, btn_w, btn_h);
-            sell_shard_btn = Rect::new(inner_x + btn_w + 8.0, btn_y, btn_w, btn_h);
+            sell_shard_btn = Rect::new(inner_x + btn_w + gap, btn_y, btn_w, btn_h);
+            short_hedge_btn = Rect::new(inner_x + (btn_w + gap) * 2.0, btn_y, btn_w, btn_h);
         }
         MobileTab::Philosophy => {
-            let asc_h: f32 = 44.0_f32.min((avail_h * 0.28).max(38.0));
-            ascend_btn = Rect::new(
-                inner_x,
-                drawer.get_y() + drawer.get_height() - asc_h - 10.0,
-                inner_w,
+            let asc_h: f32 = 38.0_f32.min((avail_h * 0.25).max(32.0));
+            let half_w: f32 = (inner_w - 8.0) * 0.5;
+            let bottom_y: f32 = drawer.get_y() + drawer.get_height() - asc_h - 8.0;
+            ascend_btn = Rect::new(inner_x, bottom_y, half_w * 1.15, asc_h);
+            open_forge_btn = Rect::new(
+                ascend_btn.right() + 6.0,
+                bottom_y,
+                (inner_w - ascend_btn.get_width() - 6.0).max(60.0),
                 asc_h,
             );
-            let grid_avail_h: f32 = (ascend_btn.get_y() - top_y - 26.0).max(76.0);
-            let gap: f32 = 8.0;
-            let cell_w: f32 = ((inner_w - gap) * 0.5).max(72.0);
-            let cell_h: f32 = ((grid_avail_h - gap) * 0.5).clamp(38.0, 62.0);
+            let grid_avail_h: f32 = (bottom_y - top_y - 20.0).max(68.0);
+            let gap: f32 = 6.0;
+            let cell_h: f32 = ((grid_avail_h - gap) * 0.5).clamp(30.0, 52.0);
+            let top_w: f32 = (inner_w - gap * 2.0) / 3.0;
+            let bot_w: f32 = (inner_w - gap) * 0.5;
             school_btns = [
-                Rect::new(inner_x, top_y, cell_w, cell_h),
-                Rect::new(inner_x + cell_w + gap, top_y, cell_w, cell_h),
-                Rect::new(inner_x, top_y + cell_h + gap, cell_w, cell_h),
-                Rect::new(inner_x + cell_w + gap, top_y + cell_h + gap, cell_w, cell_h),
+                Rect::new(inner_x, top_y, top_w, cell_h),
+                Rect::new(inner_x + top_w + gap, top_y, top_w, cell_h),
+                Rect::new(inner_x + (top_w + gap) * 2.0, top_y, top_w, cell_h),
+                Rect::new(inner_x, top_y + cell_h + gap, bot_w, cell_h),
+                Rect::new(inner_x + bot_w + gap, top_y + cell_h + gap, bot_w, cell_h),
             ];
         }
     }
@@ -932,6 +1621,8 @@ fn compute_mobile_drawer_hitboxes(
         ascend_btn,
         buy_shard_btn,
         sell_shard_btn,
+        short_hedge_btn,
+        open_forge_btn,
     )
 }
 
@@ -962,59 +1653,67 @@ pub(crate) fn compute_ui_layout(
             let top_bar: Rect = Rect::new(safe.get_x(), safe.get_y(), safe.get_width(), top_h);
             let ledger_anchor: Point = Point::new(top_bar.get_x() + 28.0, top_bar.get_y() + 30.0);
             let ctrl_y: f32 = top_bar.get_y() + (top_h - 36.0) * 0.5;
-            let pause_btn: Rect = Rect::new(top_bar.right() - 106.0, ctrl_y, 94.0, 36.0);
-            let help_btn: Rect = Rect::new(pause_btn.get_x() - 102.0, ctrl_y, 94.0, 36.0);
-            let mute_btn: Rect = Rect::new(help_btn.get_x() - 108.0, ctrl_y, 100.0, 36.0);
+            let pause_btn: Rect = Rect::new(top_bar.right() - 86.0, ctrl_y, 76.0, 36.0);
+            let help_btn: Rect = Rect::new(pause_btn.get_x() - 44.0, ctrl_y, 38.0, 36.0);
+            let settings_btn: Rect = Rect::new(help_btn.get_x() - 44.0, ctrl_y, 38.0, 36.0);
+            let mute_btn: Rect = Rect::new(settings_btn.get_x() - 44.0, ctrl_y, 38.0, 36.0);
+            let codex_btn: Rect = Rect::new(mute_btn.get_x() - 122.0, ctrl_y, 114.0, 36.0);
             let body_y: f32 = top_bar.bottom() + gap;
             let body_h: f32 = (safe.bottom() - body_y).max(380.0);
-            let side_w: f32 = (safe.get_width() * 0.275).clamp(272.0, 376.0);
-            let center_w: f32 = (safe.get_width() - side_w * 2.0 - gap * 2.0).max(300.0);
+            let side_w: f32 = (safe.get_width() * 0.275).clamp(278.0, 382.0);
+            let center_w: f32 = (safe.get_width() - side_w * 2.0 - gap * 2.0).max(320.0);
             let left_panel: Rect = Rect::new(safe.get_x(), body_y, side_w, body_h);
             let center_panel: Rect = Rect::new(left_panel.right() + gap, body_y, center_w, body_h);
             let right_panel: Rect = Rect::new(center_panel.right() + gap, body_y, side_w, body_h);
             let ax: f32 = left_panel.get_x() + 14.0;
             let aw: f32 = left_panel.get_width() - 28.0;
-            let ay0: f32 = left_panel.get_y() + 42.0;
-            let ah: f32 = ((body_h - 246.0) / 4.0).clamp(52.0, 68.0);
-            let agap: f32 = 8.0;
+            let ay0: f32 = left_panel.get_y() + 40.0;
+            let ah: f32 = ((body_h - 266.0) / 4.0).clamp(48.0, 64.0);
+            let agap: f32 = 7.0;
             let asset_btns: [Rect; 4] = [
                 Rect::new(ax, ay0, aw, ah),
                 Rect::new(ax, ay0 + (ah + agap), aw, ah),
                 Rect::new(ax, ay0 + (ah + agap) * 2.0, aw, ah),
                 Rect::new(ax, ay0 + (ah + agap) * 3.0, aw, ah),
             ];
-            let ascend_btn: Rect = Rect::new(ax, left_panel.bottom() - 56.0, aw, 44.0);
-            let school_y: f32 = ay0 + (ah + agap) * 4.0 + 28.0;
-            let sw: f32 = (aw - 8.0) * 0.5;
-            let sh: f32 = 38.0;
-            let school_btns: [Rect; 4] = [
-                Rect::new(ax, school_y, sw, sh),
-                Rect::new(ax + sw + 8.0, school_y, sw, sh),
-                Rect::new(ax, school_y + sh + 8.0, sw, sh),
-                Rect::new(ax + sw + 8.0, school_y + sh + 8.0, sw, sh),
+            let ascend_btn: Rect = Rect::new(ax, left_panel.bottom() - 52.0, aw, 42.0);
+            let school_y: f32 = ay0 + (ah + agap) * 4.0 + 26.0;
+            let sgap: f32 = 6.0;
+            let sh: f32 = 36.0;
+            let sw3: f32 = (aw - sgap * 2.0) / 3.0;
+            let sw2: f32 = (aw - sgap) * 0.5;
+            let school_btns: [Rect; 5] = [
+                Rect::new(ax, school_y, sw3, sh),
+                Rect::new(ax + sw3 + sgap, school_y, sw3, sh),
+                Rect::new(ax + (sw3 + sgap) * 2.0, school_y, sw3, sh),
+                Rect::new(ax, school_y + sh + sgap, sw2, sh),
+                Rect::new(ax + sw2 + sgap, school_y + sh + sgap, sw2, sh),
             ];
-            let orb_cx: f32 = center_panel.get_x() + center_panel.get_width() * 0.5;
+            let orb_cx: f32 = center_panel.get_x() + center_panel.get_width() * 0.54;
             let orb_cy: f32 = center_panel.get_y() + center_panel.get_height() * 0.44;
             let orb_radius: f32 =
-                (center_panel.get_width().min(center_panel.get_height()) * 0.20).clamp(64.0, 108.0);
-            let cash_w: f32 = (center_panel.get_width() - 48.0).clamp(196.0, 252.0);
-            let cashout_btn: Rect = Rect::new(
-                center_panel.get_x() + (center_panel.get_width() - cash_w) * 0.5,
-                center_panel.bottom() - 114.0,
-                cash_w,
-                46.0,
-            );
+                (center_panel.get_width().min(center_panel.get_height()) * 0.165).clamp(56.0, 90.0);
+            let action_w: f32 = (center_panel.get_width() - 36.0).max(220.0);
+            let action_x: f32 = center_panel.get_x() + (center_panel.get_width() - action_w) * 0.5;
+            let action_y: f32 = center_panel.bottom() - 108.0;
+            let surge_w: f32 = (action_w - 10.0) * 0.42;
+            let cash_w: f32 = action_w - surge_w - 10.0;
+            let surge_btn: Rect = Rect::new(action_x, action_y, surge_w, 44.0);
+            let cashout_btn: Rect = Rect::new(action_x + surge_w + 10.0, action_y, cash_w, 44.0);
             let rx: f32 = right_panel.get_x() + 14.0;
             let rw: f32 = right_panel.get_width() - 28.0;
-            let chart_h: f32 = (body_h * 0.28).clamp(118.0, 168.0);
-            let trade_y: f32 = right_panel.get_y() + 138.0 + chart_h;
-            let tw: f32 = (rw - 10.0) * 0.5;
-            let buy_shard_btn: Rect = Rect::new(rx, trade_y, tw, 42.0);
-            let sell_shard_btn: Rect = Rect::new(rx + tw + 10.0, trade_y, tw, 42.0);
-            let dw: f32 = (safe.get_width() * 0.60).clamp(500.0, 720.0);
-            let dh: f32 = 166.0;
+            let chart_h: f32 = (body_h * 0.25).clamp(110.0, 156.0);
+            let trade_y: f32 = right_panel.get_y() + 132.0 + chart_h;
+            let tgap: f32 = 6.0;
+            let tw: f32 = (rw - tgap * 2.0) / 3.0;
+            let buy_shard_btn: Rect = Rect::new(rx, trade_y, tw, 40.0);
+            let sell_shard_btn: Rect = Rect::new(rx + tw + tgap, trade_y, tw, 40.0);
+            let short_hedge_btn: Rect = Rect::new(rx + (tw + tgap) * 2.0, trade_y, tw, 40.0);
+            let open_forge_btn: Rect = Rect::new(rx, right_panel.bottom() - 52.0, rw, 42.0);
+            let dw: f32 = (center_panel.get_width() + 24.0).clamp(560.0, 680.0);
+            let dh: f32 = 168.0;
             let dx: f32 = safe.get_x() + (safe.get_width() - dw) * 0.5;
-            let dy: f32 = (safe.bottom() - dh - 8.0).max(body_y + 12.0);
+            let dy: f32 = (safe.bottom() - dh - 26.0).max(body_y + 12.0);
             let dilemma_card: Rect = Rect::new(dx, dy, dw, dh);
             let dbtn_w: f32 = (dw - 40.0) * 0.5;
             let dilemma_a_btn: Rect = Rect::new(dx + 14.0, dy + dh - 66.0, dbtn_w, 52.0);
@@ -1031,12 +1730,17 @@ pub(crate) fn compute_ui_layout(
                 right_panel,
                 orb_center: Point::new(orb_cx, orb_cy),
                 orb_radius,
+                surge_btn,
                 cashout_btn,
                 asset_btns,
                 school_btns,
                 ascend_btn,
                 buy_shard_btn,
                 sell_shard_btn,
+                short_hedge_btn,
+                open_forge_btn,
+                codex_btn,
+                settings_btn,
                 mute_btn,
                 help_btn,
                 pause_btn,
@@ -1047,73 +1751,88 @@ pub(crate) fn compute_ui_layout(
         }
         LayoutMode::MobilePortrait => {
             let gap: f32 = 8.0;
-            let top_h: f32 = 66.0;
+            let top_h: f32 = 64.0;
             let top_bar: Rect = Rect::new(safe.get_x(), safe.get_y(), safe.get_width(), top_h);
-            let ledger_anchor: Point = Point::new(top_bar.get_x() + 23.0, top_bar.get_y() + 23.0);
-            let icon_btn_sz: f32 = 38.0;
-            let ctrl_y: f32 = top_bar.get_y() + 6.0;
+            let ledger_anchor: Point = Point::new(top_bar.get_x() + 22.0, top_bar.get_y() + 22.0);
+            let icon_btn_sz: f32 = 34.0;
+            let ctrl_y: f32 = top_bar.get_y() + 7.0;
             let pause_btn: Rect = Rect::new(
                 top_bar.right() - icon_btn_sz - 6.0,
                 ctrl_y,
                 icon_btn_sz,
                 icon_btn_sz,
             );
-            let help_btn: Rect = Rect::new(
-                pause_btn.get_x() - icon_btn_sz - 6.0,
+            let settings_btn: Rect = Rect::new(
+                pause_btn.get_x() - icon_btn_sz - 5.0,
+                ctrl_y,
+                icon_btn_sz,
+                icon_btn_sz,
+            );
+            let codex_btn: Rect = Rect::new(
+                settings_btn.get_x() - icon_btn_sz - 5.0,
                 ctrl_y,
                 icon_btn_sz,
                 icon_btn_sz,
             );
             let mute_btn: Rect = Rect::new(
-                help_btn.get_x() - icon_btn_sz - 6.0,
+                codex_btn.get_x() - icon_btn_sz - 5.0,
                 ctrl_y,
                 icon_btn_sz,
                 icon_btn_sz,
             );
-            let nav_h: f32 = 54.0;
+            let help_btn: Rect = hidden_rect();
+            let nav_h: f32 = 52.0;
             let bottom_nav: Rect =
                 Rect::new(safe.get_x(), safe.bottom() - nav_h, safe.get_width(), nav_h);
             let tab_w: f32 = (bottom_nav.get_width() - 16.0) / 3.0;
             let mobile_tab_btns: [Rect; 3] = [
                 Rect::new(
                     bottom_nav.get_x() + 4.0,
-                    bottom_nav.get_y() + 5.0,
+                    bottom_nav.get_y() + 4.0,
                     tab_w,
                     44.0,
                 ),
                 Rect::new(
                     bottom_nav.get_x() + 8.0 + tab_w,
-                    bottom_nav.get_y() + 5.0,
+                    bottom_nav.get_y() + 4.0,
                     tab_w,
                     44.0,
                 ),
                 Rect::new(
                     bottom_nav.get_x() + 12.0 + tab_w * 2.0,
-                    bottom_nav.get_y() + 5.0,
+                    bottom_nav.get_y() + 4.0,
                     tab_w,
                     44.0,
                 ),
             ];
             let mid_y: f32 = top_bar.bottom() + gap;
             let mid_h: f32 = (bottom_nav.get_y() - gap - mid_y).max(248.0);
-            let arena_h: f32 = (mid_h * 0.52).clamp(210.0, 356.0);
+            let arena_h: f32 = (mid_h * 0.52).clamp(216.0, 356.0);
             let center_panel: Rect = Rect::new(safe.get_x(), mid_y, safe.get_width(), arena_h);
             let drawer_y: f32 = center_panel.bottom() + gap;
             let drawer_h: f32 = (bottom_nav.get_y() - gap - drawer_y).max(146.0);
             let drawer_panel: Rect = Rect::new(safe.get_x(), drawer_y, safe.get_width(), drawer_h);
-            let orb_cx: f32 = center_panel.get_x() + center_panel.get_width() * 0.5;
-            let orb_cy: f32 = center_panel.get_y() + arena_h * 0.43;
-            let orb_radius: f32 = (arena_h * 0.24)
-                .min(center_panel.get_width() * 0.19)
-                .clamp(44.0, 74.0);
-            let cash_w: f32 = (center_panel.get_width() - 28.0).clamp(176.0, 286.0);
-            let cashout_btn: Rect = Rect::new(
-                center_panel.get_x() + (center_panel.get_width() - cash_w) * 0.5,
-                center_panel.bottom() - 56.0,
-                cash_w,
-                44.0,
-            );
-            let (asset_btns, school_btns, ascend_btn, buy_shard_btn, sell_shard_btn) =
+            let orb_cx: f32 = center_panel.get_x() + center_panel.get_width() * 0.57;
+            let orb_cy: f32 = center_panel.get_y() + arena_h * 0.50;
+            let orb_radius: f32 = (arena_h * 0.165)
+                .min(center_panel.get_width() * 0.135)
+                .clamp(32.0, 46.0);
+            let row_w: f32 = (center_panel.get_width() - 24.0).max(180.0);
+            let row_x: f32 = center_panel.get_x() + 12.0;
+            let row_y: f32 = center_panel.bottom() - 52.0;
+            let surge_w: f32 = (row_w - 8.0) * 0.40;
+            let surge_btn: Rect = Rect::new(row_x, row_y, surge_w, 40.0);
+            let cashout_btn: Rect =
+                Rect::new(row_x + surge_w + 8.0, row_y, row_w - surge_w - 8.0, 40.0);
+            let (
+                asset_btns,
+                school_btns,
+                ascend_btn,
+                buy_shard_btn,
+                sell_shard_btn,
+                short_hedge_btn,
+                open_forge_btn,
+            ): ([Rect; 4], [Rect; 5], Rect, Rect, Rect, Rect, Rect) =
                 compute_mobile_drawer_hitboxes(drawer_panel, mobile_tab);
             let dw: f32 = (safe.get_width() - 4.0).max(220.0);
             let dh: f32 = 186.0;
@@ -1134,12 +1853,17 @@ pub(crate) fn compute_ui_layout(
                 right_panel: drawer_panel,
                 orb_center: Point::new(orb_cx, orb_cy),
                 orb_radius,
+                surge_btn,
                 cashout_btn,
                 asset_btns,
                 school_btns,
                 ascend_btn,
                 buy_shard_btn,
                 sell_shard_btn,
+                short_hedge_btn,
+                open_forge_btn,
+                codex_btn,
+                settings_btn,
                 mute_btn,
                 help_btn,
                 pause_btn,
@@ -1153,39 +1877,46 @@ pub(crate) fn compute_ui_layout(
             let top_h: f32 = 46.0;
             let top_bar: Rect = Rect::new(safe.get_x(), safe.get_y(), safe.get_width(), top_h);
             let ledger_anchor: Point = Point::new(top_bar.get_x() + 21.0, top_bar.get_y() + 23.0);
-            let icon_btn_sz: f32 = 36.0;
-            let ctrl_y: f32 = top_bar.get_y() + 5.0;
+            let icon_btn_sz: f32 = 34.0;
+            let ctrl_y: f32 = top_bar.get_y() + 6.0;
             let pause_btn: Rect = Rect::new(
                 top_bar.right() - icon_btn_sz - 6.0,
                 ctrl_y,
                 icon_btn_sz,
                 icon_btn_sz,
             );
-            let help_btn: Rect = Rect::new(
-                pause_btn.get_x() - icon_btn_sz - 6.0,
+            let settings_btn: Rect = Rect::new(
+                pause_btn.get_x() - icon_btn_sz - 5.0,
+                ctrl_y,
+                icon_btn_sz,
+                icon_btn_sz,
+            );
+            let codex_btn: Rect = Rect::new(
+                settings_btn.get_x() - icon_btn_sz - 5.0,
                 ctrl_y,
                 icon_btn_sz,
                 icon_btn_sz,
             );
             let mute_btn: Rect = Rect::new(
-                help_btn.get_x() - icon_btn_sz - 6.0,
+                codex_btn.get_x() - icon_btn_sz - 5.0,
                 ctrl_y,
                 icon_btn_sz,
                 icon_btn_sz,
             );
+            let help_btn: Rect = hidden_rect();
             let body_y: f32 = top_bar.bottom() + gap;
             let body_h: f32 = (safe.bottom() - body_y).max(176.0);
             let arena_w: f32 = (safe.get_width() * 0.43).clamp(220.0, 360.0);
             let center_panel: Rect = Rect::new(safe.get_x(), body_y, arena_w, body_h);
             let right_x: f32 = center_panel.right() + gap;
             let right_w: f32 = (safe.right() - right_x).max(220.0);
-            let nav_h: f32 = 40.0;
+            let nav_h: f32 = 38.0;
             let bottom_nav: Rect = Rect::new(right_x, body_y, right_w, nav_h);
             let tab_w: f32 = (right_w - 14.0) / 3.0;
             let mobile_tab_btns: [Rect; 3] = [
-                Rect::new(right_x + 3.0, body_y + 3.0, tab_w, 34.0),
-                Rect::new(right_x + 7.0 + tab_w, body_y + 3.0, tab_w, 34.0),
-                Rect::new(right_x + 11.0 + tab_w * 2.0, body_y + 3.0, tab_w, 34.0),
+                Rect::new(right_x + 3.0, body_y + 3.0, tab_w, 32.0),
+                Rect::new(right_x + 7.0 + tab_w, body_y + 3.0, tab_w, 32.0),
+                Rect::new(right_x + 11.0 + tab_w * 2.0, body_y + 3.0, tab_w, 32.0),
             ];
             let drawer_panel: Rect = Rect::new(
                 right_x,
@@ -1193,28 +1924,34 @@ pub(crate) fn compute_ui_layout(
                 right_w,
                 (body_h - nav_h - 6.0).max(126.0),
             );
-            let orb_cx: f32 = center_panel.get_x() + arena_w * 0.5;
-            let orb_cy: f32 = center_panel.get_y() + body_h * 0.45;
-            let orb_radius: f32 = (body_h * 0.21).min(arena_w * 0.19).clamp(34.0, 58.0);
-            let cash_w: f32 = (arena_w - 24.0).clamp(150.0, 236.0);
-            let cashout_btn: Rect = Rect::new(
-                center_panel.get_x() + (arena_w - cash_w) * 0.5,
-                center_panel.bottom() - 52.0,
-                cash_w,
-                38.0,
-            );
-            let (asset_btns, school_btns, ascend_btn, buy_shard_btn, sell_shard_btn) =
+            let orb_cx: f32 = center_panel.get_x() + arena_w * 0.56;
+            let orb_cy: f32 = center_panel.get_y() + body_h * 0.46;
+            let orb_radius: f32 = (body_h * 0.19).min(arena_w * 0.17).clamp(32.0, 52.0);
+            let row_w: f32 = (arena_w - 20.0).max(150.0);
+            let row_x: f32 = center_panel.get_x() + 10.0;
+            let row_y: f32 = center_panel.bottom() - 44.0;
+            let surge_w: f32 = (row_w - 6.0) * 0.40;
+            let surge_btn: Rect = Rect::new(row_x, row_y, surge_w, 36.0);
+            let cashout_btn: Rect =
+                Rect::new(row_x + surge_w + 6.0, row_y, row_w - surge_w - 6.0, 36.0);
+            let (
+                asset_btns,
+                school_btns,
+                ascend_btn,
+                buy_shard_btn,
+                sell_shard_btn,
+                short_hedge_btn,
+                open_forge_btn,
+            ): ([Rect; 4], [Rect; 5], Rect, Rect, Rect, Rect, Rect) =
                 compute_mobile_drawer_hitboxes(drawer_panel, mobile_tab);
-            let dw: f32 = (safe.get_width() * 0.82)
-                .clamp(340.0, 620.0)
-                .min(safe.get_width());
-            let dh: f32 = 152.0_f32.min(safe.get_height() - 8.0);
+            let dw: f32 = (safe.get_width() * 0.78).clamp(320.0, 620.0);
+            let dh: f32 = 158.0;
             let dx: f32 = safe.get_x() + (safe.get_width() - dw) * 0.5;
-            let dy: f32 = (safe.bottom() - dh - 4.0).max(top_bar.bottom() + 4.0);
+            let dy: f32 = (safe.bottom() - dh - 6.0).max(top_bar.bottom() + 6.0);
             let dilemma_card: Rect = Rect::new(dx, dy, dw, dh);
-            let dbtn_w: f32 = (dw - 32.0) * 0.5;
-            let dilemma_a_btn: Rect = Rect::new(dx + 12.0, dy + dh - 52.0, dbtn_w, 42.0);
-            let dilemma_b_btn: Rect = Rect::new(dx + 20.0 + dbtn_w, dy + dh - 52.0, dbtn_w, 42.0);
+            let dbtn_w: f32 = (dw - 36.0) * 0.5;
+            let dilemma_a_btn: Rect = Rect::new(dx + 12.0, dy + dh - 60.0, dbtn_w, 48.0);
+            let dilemma_b_btn: Rect = Rect::new(dx + 24.0 + dbtn_w, dy + dh - 60.0, dbtn_w, 48.0);
             UiLayout {
                 mode,
                 safe_rect: safe,
@@ -1227,12 +1964,17 @@ pub(crate) fn compute_ui_layout(
                 right_panel: drawer_panel,
                 orb_center: Point::new(orb_cx, orb_cy),
                 orb_radius,
+                surge_btn,
                 cashout_btn,
                 asset_btns,
                 school_btns,
                 ascend_btn,
                 buy_shard_btn,
                 sell_shard_btn,
+                short_hedge_btn,
+                open_forge_btn,
+                codex_btn,
+                settings_btn,
                 mute_btn,
                 help_btn,
                 pause_btn,
@@ -1244,135 +1986,127 @@ pub(crate) fn compute_ui_layout(
     }
 }
 
-/// Computes safe-area-bounded title screen button rectangles (`Start`, `Help`).
-///
-/// # Arguments
-///
-/// - `Rect` - Safe-area content rectangle.
-///
-/// # Returns
-///
-/// - `(Rect, Rect)` - Primary Start button and secondary Help button rectangles.
-fn title_buttons(safe: Rect) -> (Rect, Rect) {
-    let compact_h: bool = safe.get_height() < 460.0;
-    let bw: f32 = (safe.get_width() * 0.72).clamp(210.0, 272.0);
-    let bh: f32 = if compact_h { 44.0 } else { 50.0 };
-    let help_h: f32 = if compact_h { 40.0 } else { 44.0 };
-    let gap: f32 = if compact_h { 10.0 } else { 14.0 };
-    let cx: f32 = safe.get_x() + (safe.get_width() - bw) * 0.5;
-    let max_y0: f32 = safe.bottom() - bh - help_h - gap - 10.0;
-    let ideal_y0: f32 = safe.get_y() + safe.get_height() * if compact_h { 0.62 } else { 0.66 };
-    let y0: f32 = ideal_y0.min(max_y0).max(safe.get_y() + 120.0);
-    (
-        Rect::new(cx, y0, bw, bh),
-        Rect::new(cx, y0 + bh + gap, bw, help_h),
-    )
-}
-
-/// Computes safe-area-bounded pause modal card and three action button rectangles.
-///
-/// # Arguments
-///
-/// - `Rect` - Safe-area content rectangle.
-///
-/// # Returns
-///
-/// - `(Rect, Rect, Rect, Rect)` - `(card, resume_btn, help_btn, title_btn)`.
-fn pause_modal_rects(safe: Rect) -> (Rect, Rect, Rect, Rect) {
-    let cw: f32 = 344.0_f32.min(safe.get_width() - 8.0);
-    let ch: f32 = 266.0_f32.min(safe.get_height() - 8.0);
-    let cx: f32 = safe.get_x() + (safe.get_width() - cw) * 0.5;
-    let cy: f32 = safe.get_y() + (safe.get_height() - ch) * 0.5;
-    let card: Rect = Rect::new(cx, cy, cw, ch);
-    let btn_h: f32 = ((ch - 100.0) / 3.4).clamp(36.0, 44.0);
-    let step: f32 = btn_h + 10.0;
-    let y0: f32 = cy + ch - step * 3.0 - 8.0;
-    let bx: f32 = cx + 26.0;
-    let bw: f32 = (cw - 52.0).max(140.0);
-    (
-        card,
-        Rect::new(bx, y0, bw, btn_h),
-        Rect::new(bx, y0 + step, bw, btn_h),
-        Rect::new(bx, y0 + step * 2.0, bw, btn_h),
-    )
-}
-
-/// Computes safe-area-bounded help modal card and close button rectangles.
-///
-/// # Arguments
-///
-/// - `Rect` - Safe-area content rectangle.
-///
-/// # Returns
-///
-/// - `(Rect, Rect)` - `(card, back_btn)`.
-fn help_modal_rects(safe: Rect) -> (Rect, Rect) {
-    let cw: f32 = 696.0_f32.min(safe.get_width() - 6.0);
-    let ch: f32 = 432.0_f32.min(safe.get_height() - 6.0);
-    let cx: f32 = safe.get_x() + (safe.get_width() - cw) * 0.5;
-    let cy: f32 = safe.get_y() + (safe.get_height() - ch) * 0.5;
-    let card: Rect = Rect::new(cx, cy, cw, ch);
-    let bw: f32 = 186.0_f32.min(cw - 40.0);
-    let bh: f32 = if ch < 340.0 { 38.0 } else { 42.0 };
-    let back: Rect = Rect::new(cx + (cw - bw) * 0.5, cy + ch - bh - 14.0, bw, bh);
-    (card, back)
-}
-
-/// Hit-tests primary mouse clicks and mobile touch taps across safe-area-bounded screens, tabs, and HUD controls.
+/// Evaluates pointer click hit-testing across all active UI screens and modals.
 ///
 /// # Arguments
 ///
 /// - `&InputState` - Current frame input snapshot.
-/// - `(f32, f32)` - Viewport `(width, height)` in logical pixels.
-/// - `SafeAreaInsets` - Effective safe-area insets in logical pixels.
-/// - `(UiScreen, MobileTab, bool)` - `(active_screen, active_mobile_tab, has_active_dilemma)`.
+/// - `(f32, f32)` - Logical viewport `(width, height)`.
+/// - `SafeAreaInsets` - Effective safe-area insets.
+/// - `(UiScreen, MobileTab, CodexTab, bool, bool)` - `(screen, mobile_tab, codex_tab, has_dilemma, has_saved_run)`.
 ///
 /// # Returns
 ///
-/// - `Option<UiAction>` - Triggered action when a control is clicked or tapped.
+/// - `Option<UiAction>` - Clicked interactive UI action, if any.
 pub(crate) fn poll_ui_click(
     input: &InputState,
-    viewport: (f32, f32),
+    vp: (f32, f32),
     insets: SafeAreaInsets,
-    state: (UiScreen, MobileTab, bool),
+    state: (UiScreen, MobileTab, CodexTab, bool, bool),
 ) -> Option<UiAction> {
     if !input.is_button_just_pressed(PointerButton::Primary) {
         return None;
     }
-    let (vp_w, vp_h): (f32, f32) = viewport;
-    let (screen, mobile_tab, has_dilemma): (UiScreen, MobileTab, bool) = state;
-    let safe: Rect = compute_safe_rect(vp_w, vp_h, insets);
+    let (vp_w, vp_h): (f32, f32) = vp;
+    let (screen, mobile_tab, codex_tab, has_dilemma, has_saved_run): (
+        UiScreen,
+        MobileTab,
+        CodexTab,
+        bool,
+        bool,
+    ) = state;
     let ptr: Point = input.get_pointer_position();
+    let safe: Rect = compute_safe_rect(vp_w, vp_h, insets);
     match screen {
         UiScreen::Title => {
-            let (start_r, help_r): (Rect, Rect) = title_buttons(safe);
-            if point_in_rect(ptr, start_r) {
-                Some(UiAction::StartGame)
-            } else if point_in_rect(ptr, help_r) {
-                Some(UiAction::ToggleHelp)
-            } else {
-                None
+            let (pri_r, new_r, codex_r, set_r, help_r): (Rect, Rect, Rect, Rect, Rect) =
+                title_buttons(safe, has_saved_run);
+            if point_in_rect(ptr, pri_r) {
+                return Some(UiAction::ContinueOrStart);
             }
+            if point_in_rect(ptr, new_r) {
+                return Some(UiAction::StartNewRun);
+            }
+            if point_in_rect(ptr, codex_r) {
+                return Some(UiAction::ToggleCodex);
+            }
+            if point_in_rect(ptr, set_r) {
+                return Some(UiAction::ToggleSettings);
+            }
+            if point_in_rect(ptr, help_r) {
+                return Some(UiAction::ToggleHelp);
+            }
+            None
         }
         UiScreen::Paused => {
-            let (_, b0, b1, b2): (Rect, Rect, Rect, Rect) = pause_modal_rects(safe);
-            if point_in_rect(ptr, b0) {
-                Some(UiAction::ResumeGame)
-            } else if point_in_rect(ptr, b1) {
-                Some(UiAction::ToggleHelp)
-            } else if point_in_rect(ptr, b2) {
-                Some(UiAction::ReturnTitle)
-            } else {
-                None
+            let (_, btns): (Rect, [Rect; 6]) = pause_modal_rects(safe);
+            if point_in_rect(ptr, btns[0]) {
+                return Some(UiAction::ResumeGame);
             }
+            if point_in_rect(ptr, btns[1]) {
+                return Some(UiAction::SaveNow);
+            }
+            if point_in_rect(ptr, btns[2]) {
+                return Some(UiAction::ToggleCodex);
+            }
+            if point_in_rect(ptr, btns[3]) {
+                return Some(UiAction::ToggleSettings);
+            }
+            if point_in_rect(ptr, btns[4]) {
+                return Some(UiAction::ToggleHelp);
+            }
+            if point_in_rect(ptr, btns[5]) {
+                return Some(UiAction::ReturnTitle);
+            }
+            None
         }
         UiScreen::Help => {
             let (_, back): (Rect, Rect) = help_modal_rects(safe);
             if point_in_rect(ptr, back) {
-                Some(UiAction::ToggleHelp)
-            } else {
-                None
+                return Some(UiAction::ToggleHelp);
             }
+            None
+        }
+        UiScreen::Codex => {
+            let (_, tabs, relic_rects, back): (Rect, [Rect; 4], [Rect; 6], Rect) =
+                codex_modal_rects(safe);
+            if point_in_rect(ptr, back) {
+                return Some(UiAction::ToggleCodex);
+            }
+            let all_tabs: [CodexTab; 4] = CodexTab::all();
+            for (idx, rect) in tabs.iter().enumerate() {
+                if point_in_rect(ptr, *rect) {
+                    return Some(UiAction::SelectCodexTab(all_tabs[idx]));
+                }
+            }
+            if codex_tab == CodexTab::Relics {
+                let all_relics: [RelicKind; 6] = RelicKind::all();
+                for (idx, rect) in relic_rects.iter().enumerate() {
+                    if point_in_rect(ptr, *rect) {
+                        return Some(UiAction::ForgeRelic(all_relics[idx]));
+                    }
+                }
+            }
+            None
+        }
+        UiScreen::Settings => {
+            let (_, btns, back): (Rect, [Rect; 4], Rect) = settings_modal_rects(safe);
+            if point_in_rect(ptr, back) {
+                return Some(UiAction::ToggleSettings);
+            }
+            if point_in_rect(ptr, btns[0]) {
+                return Some(UiAction::CycleGraphicsQuality);
+            }
+            if point_in_rect(ptr, btns[1]) {
+                return Some(UiAction::ToggleCameraShake);
+            }
+            if point_in_rect(ptr, btns[2]) {
+                return Some(UiAction::CycleAudioVolume);
+            }
+            if point_in_rect(ptr, btns[3]) {
+                return Some(UiAction::ToggleRhythmGuide);
+            }
+            None
         }
         UiScreen::Playing => {
             let lay: UiLayout = compute_ui_layout(vp_w, vp_h, insets, mobile_tab);
@@ -1386,6 +2120,12 @@ pub(crate) fn poll_ui_click(
                 if point_in_rect(ptr, lay.get_dilemma_card()) {
                     return None;
                 }
+            }
+            if point_in_rect(ptr, lay.get_codex_btn()) {
+                return Some(UiAction::ToggleCodex);
+            }
+            if point_in_rect(ptr, lay.get_settings_btn()) {
+                return Some(UiAction::ToggleSettings);
             }
             if point_in_rect(ptr, lay.get_mute_btn()) {
                 return Some(UiAction::ToggleMute);
@@ -1402,6 +2142,9 @@ pub(crate) fn poll_ui_click(
                     return Some(UiAction::SelectMobileTab(tabs[idx]));
                 }
             }
+            if point_in_rect(ptr, lay.get_surge_btn()) {
+                return Some(UiAction::TriggerSurge);
+            }
             if point_in_rect(ptr, lay.get_cashout_btn()) {
                 return Some(UiAction::CashOut);
             }
@@ -1414,13 +2157,19 @@ pub(crate) fn poll_ui_click(
             if point_in_rect(ptr, lay.get_sell_shard_btn()) {
                 return Some(UiAction::SellShard);
             }
+            if point_in_rect(ptr, lay.get_short_hedge_btn()) {
+                return Some(UiAction::ToggleShortHedge);
+            }
+            if point_in_rect(ptr, lay.get_open_forge_btn()) {
+                return Some(UiAction::ToggleCodex);
+            }
             let assets: [AssetKind; 4] = AssetKind::all();
             for (idx, rect) in lay.get_asset_btns().iter().enumerate() {
                 if point_in_rect(ptr, *rect) {
                     return Some(UiAction::BuyAsset(assets[idx]));
                 }
             }
-            let schools: [School; 4] = School::all();
+            let schools: [School; 5] = School::all();
             for (idx, rect) in lay.get_school_btns().iter().enumerate() {
                 if point_in_rect(ptr, *rect) {
                     return Some(UiAction::SelectSchool(schools[idx]));
@@ -1428,237 +2177,11 @@ pub(crate) fn poll_ui_click(
             }
             let oc: Point = lay.get_orb_center();
             let dist: f32 = (ptr.get_x() - oc.get_x()).hypot(ptr.get_y() - oc.get_y());
-            if dist <= lay.get_orb_radius() * 1.38 || point_in_rect(ptr, lay.get_center_panel()) {
+            if dist <= lay.get_orb_radius() * 1.45 || point_in_rect(ptr, lay.get_center_panel()) {
                 return Some(UiAction::PushStone);
             }
             None
         }
-    }
-}
-
-/// Renders the edge-to-edge full-bleed twilight-obsidian cosmos backdrop with 20 smooth gradient bands, constellation lines, god-rays, mountain ridges, and milestone trail shrines.
-///
-/// # Arguments
-///
-/// - `&mut GameRenderContext<'_>` - Active frame render context.
-/// - `f32` - Viewport width in logical pixels.
-/// - `f32` - Viewport height in logical pixels.
-/// - `f32` - Elapsed animation clock in seconds.
-/// - `bool` - Whether golden Flow State aura is active.
-/// - `f32` - Current climb altitude percentage (`0.0..100.0`).
-pub(crate) fn draw_backdrop(
-    ctx: &mut GameRenderContext<'_>,
-    vp_w: f32,
-    vp_h: f32,
-    anim_time: f32,
-    in_flow: bool,
-    altitude: f32,
-) {
-    ctx.clear(Color::rgb(4, 6, 13));
-    let bands: usize = 12;
-    let bh: f32 = vp_h / bands as f32;
-    for idx in 0..bands {
-        let frac: f32 = idx as f32 / bands as f32;
-        let smooth: f32 = frac * frac;
-        let red: u8 = if in_flow {
-            (8.0 + frac * 22.0 + smooth * 14.0) as u8
-        } else {
-            (4.0 + frac * 11.0 + smooth * 8.0) as u8
-        };
-        let green: u8 = if in_flow {
-            (10.0 + frac * 18.0 + smooth * 10.0) as u8
-        } else {
-            (6.0 + frac * 15.0 + smooth * 9.0) as u8
-        };
-        let blue: u8 = (15.0 + frac * 24.0 + smooth * 18.0) as u8;
-        ctx.fill_rect(
-            Rect::new(0.0, idx as f32 * bh, vp_w, bh + 0.6),
-            Color::rgb(red, green, blue),
-        );
-    }
-    let peak_x: f32 = vp_w * 0.5;
-    let peak_y: f32 = vp_h * 0.19;
-    let halo_scale: f32 = vp_w.min(vp_h) * 0.30;
-    ctx.fill_circle(
-        Point::new(peak_x, peak_y + 24.0),
-        halo_scale + (anim_time * 1.4).sin() * 10.0,
-        if in_flow {
-            Color::rgba(255, 198, 68, 36)
-        } else {
-            Color::rgba(76, 148, 255, 26)
-        },
-    );
-    ctx.fill_circle(
-        Point::new(vp_w * 0.22, vp_h * 0.35),
-        halo_scale * 0.64,
-        Color::rgba(118, 68, 224, 18),
-    );
-    ctx.fill_circle(
-        Point::new(vp_w * 0.78, vp_h * 0.33),
-        halo_scale * 0.66,
-        Color::rgba(48, 174, 232, 18),
-    );
-    for ray_idx in 0..5 {
-        let phase: f32 = anim_time * 0.18 + ray_idx as f32 * 1.26;
-        let (sp, cp): (f32, f32) = phase.sin_cos();
-        let spread: f32 = sp * 0.36 * vp_w;
-        let half_w: f32 = 30.0 + cp.abs() * 32.0;
-        let ray_alpha: u8 = if in_flow { 24 } else { 13 };
-        ctx.fill_triangle(
-            Point::new(peak_x, peak_y),
-            Point::new(peak_x + spread - half_w, vp_h),
-            Point::new(peak_x + spread + half_w, vp_h),
-            if in_flow {
-                Color::rgba(255, 214, 102, ray_alpha)
-            } else {
-                Color::rgba(136, 196, 255, ray_alpha)
-            },
-        );
-    }
-    let mut star_pts: [Point; 10] = [Point::new(0.0, 0.0); 10];
-    let max_x: f32 = (vp_w - 4.0).max(5.0);
-    let max_y: f32 = (vp_h - 4.0).max(5.0);
-    let sky_h: f32 = (vp_h * 0.66).max(64.0);
-    for idx in 0..32_usize {
-        let fidx: f32 = idx as f32;
-        let speed: f32 = 2.6 + (idx % 4) as f32 * 1.9;
-        let sx: f32 = ((fidx * 223.7 + anim_time * speed) % vp_w).clamp(4.0, max_x);
-        let sy: f32 = ((fidx * 97.3 + (anim_time * 0.28 + fidx).sin() * 12.0).rem_euclid(sky_h))
-            .clamp(4.0, max_y);
-        let pt: Point = Point::new(sx, sy);
-        if idx < star_pts.len() {
-            star_pts[idx] = pt;
-        }
-        let twinkle: f32 = (anim_time * 2.1 + fidx * 1.7).sin().abs();
-        let alpha: u8 = (46.0 + twinkle * 184.0) as u8;
-        let is_hero: bool = idx % 8 == 0;
-        let rad: f32 = if is_hero {
-            2.1
-        } else {
-            1.0 + (idx % 3) as f32 * 0.55
-        };
-        let col: Color = if in_flow || idx % 4 == 0 {
-            Color::rgba(255, 228, 138, alpha)
-        } else {
-            Color::rgba(188, 222, 255, alpha)
-        };
-        ctx.fill_circle(pt, rad, col);
-        if is_hero && twinkle > 0.66 {
-            let spark: f32 = 4.5 + twinkle * 2.2;
-            ctx.draw_line(
-                Point::new(sx - spark, sy),
-                Point::new(sx + spark, sy),
-                0.95,
-                col,
-            );
-            ctx.draw_line(
-                Point::new(sx, sy - spark),
-                Point::new(sx, sy + spark),
-                0.95,
-                col,
-            );
-        }
-    }
-    let max_const_sq: f32 = (vp_w * 0.28) * (vp_w * 0.28);
-    let const_col: Color = Color::rgba(186, 220, 255, 30);
-    for pair in 0..5_usize {
-        let p0: Point = star_pts[pair * 2];
-        let p1: Point = star_pts[pair * 2 + 1];
-        let dx: f32 = p0.get_x() - p1.get_x();
-        let dy: f32 = p0.get_y() - p1.get_y();
-        if dx * dx + dy * dy < max_const_sq {
-            ctx.draw_line(p0, p1, 0.8, const_col);
-        }
-    }
-    ctx.fill_triangle(
-        Point::new(vp_w * 0.22, vp_h * 0.37),
-        Point::new(-40.0, vp_h),
-        Point::new(vp_w * 0.56, vp_h),
-        Color::rgba(11, 16, 29, 198),
-    );
-    ctx.fill_triangle(
-        Point::new(vp_w * 0.78, vp_h * 0.35),
-        Point::new(vp_w * 0.44, vp_h),
-        Point::new(vp_w + 40.0, vp_h),
-        Color::rgba(14, 19, 34, 198),
-    );
-    ctx.fill_triangle(
-        Point::new(peak_x, peak_y),
-        Point::new(vp_w * 0.10, vp_h),
-        Point::new(peak_x, vp_h),
-        Color::rgba(16, 22, 36, 238),
-    );
-    ctx.fill_triangle(
-        Point::new(peak_x, peak_y),
-        Point::new(peak_x, vp_h),
-        Point::new(vp_w * 0.90, vp_h),
-        Color::rgba(31, 41, 64, 238),
-    );
-    ctx.draw_line(
-        Point::new(vp_w * 0.10, vp_h),
-        Point::new(peak_x, peak_y),
-        2.0,
-        if in_flow {
-            Color::rgba(255, 214, 96, 168)
-        } else {
-            Color::rgba(128, 192, 255, 108)
-        },
-    );
-    ctx.draw_line(
-        Point::new(peak_x, peak_y),
-        Point::new(vp_w * 0.90, vp_h),
-        1.7,
-        if in_flow {
-            Color::rgba(255, 234, 152, 138)
-        } else {
-            Color::rgba(255, 226, 138, 92)
-        },
-    );
-    let horizon_y: f32 = vp_h * 0.77;
-    for g_idx in 0..6 {
-        let frac: f32 = g_idx as f32 / 5.0;
-        let gy: f32 = horizon_y + frac * frac * (vp_h - horizon_y);
-        ctx.draw_line(
-            Point::new(0.0, gy),
-            Point::new(vp_w, gy),
-            0.9,
-            Color::rgba(112, 170, 242, (12.0 + frac * 22.0) as u8),
-        );
-    }
-    let climb_t: f32 = (altitude / 100.0).clamp(0.0, 1.0);
-    let trail_start: Point = Point::new(vp_w * 0.34, vp_h * 0.88);
-    let trail_peak: Point = Point::new(peak_x, peak_y + 12.0);
-    ctx.draw_line(trail_start, trail_peak, 1.8, Color::rgba(255, 214, 102, 42));
-    for gate in [0.25_f32, 0.50, 0.75, 1.0] {
-        let gx: f32 = trail_start.get_x() + (trail_peak.get_x() - trail_start.get_x()) * gate;
-        let gy: f32 = trail_start.get_y() + (trail_peak.get_y() - trail_start.get_y()) * gate;
-        let reached: bool = climb_t >= gate;
-        draw_diamond_stud(
-            ctx,
-            Point::new(gx, gy),
-            if gate >= 0.99 { 5.2 } else { 3.4 },
-            if reached {
-                Color::rgba(255, 236, 146, 240)
-            } else {
-                Color::rgba(255, 214, 112, 92)
-            },
-        );
-    }
-    if climb_t > 0.01 {
-        let cur_x: f32 = trail_start.get_x() + (trail_peak.get_x() - trail_start.get_x()) * climb_t;
-        let cur_y: f32 = trail_start.get_y() + (trail_peak.get_y() - trail_start.get_y()) * climb_t;
-        ctx.draw_line(
-            trail_start,
-            Point::new(cur_x, cur_y),
-            3.0,
-            Color::rgba(255, 218, 88, 182),
-        );
-        ctx.fill_circle(Point::new(cur_x, cur_y), 7.5, Color::rgba(255, 208, 72, 92));
-        ctx.fill_circle(
-            Point::new(cur_x, cur_y),
-            3.5,
-            Color::rgba(255, 250, 224, 248),
-        );
     }
 }
 
@@ -1683,7 +2206,7 @@ pub(crate) fn draw_hud_view(
     let mode: LayoutMode = detect_layout_mode(vp_w, vp_h, safe);
     let is_mobile: bool = mode != LayoutMode::Desktop;
     if view.get_screen() == UiScreen::Title {
-        draw_title_screen(ctx, safe, is_mobile, ptr, view.get_anim_time());
+        draw_title_screen(ctx, safe, is_mobile, ptr, view);
         return;
     }
     let lay: UiLayout =
@@ -1703,7 +2226,14 @@ pub(crate) fn draw_hud_view(
     }
     let school: School = view.get_prestige().get_school();
     let risk_pct: f64 = view.get_flow().collapse_risk(school) * 100.0;
-    if view.get_flow().get_in_flow() {
+    if view.get_flow().get_surge_secs() > 0.0 {
+        let pulse_a: u8 = (46.0 + (view.get_anim_time() * 9.0).sin().abs() * 58.0) as u8;
+        ctx.stroke_rect(
+            Rect::new(2.0, 2.0, vp_w - 4.0, vp_h - 4.0),
+            6.5,
+            Color::rgba(255, 214, 72, pulse_a),
+        );
+    } else if view.get_flow().get_in_flow() {
         let pulse_a: u8 = (24.0 + (view.get_anim_time() * 4.5).sin().abs() * 34.0) as u8;
         ctx.stroke_rect(
             Rect::new(2.0, 2.0, vp_w - 4.0, vp_h - 4.0),
@@ -1711,18 +2241,57 @@ pub(crate) fn draw_hud_view(
             Color::rgba(255, 212, 78, pulse_a),
         );
     }
-    if risk_pct > 5.0 {
-        let danger_a: u8 = ((risk_pct as f32 * 4.5)
-            + (view.get_anim_time() * 7.5).sin().abs() * 42.0)
-            .clamp(18.0, 128.0) as u8;
+    if view.get_flow().get_rollback_active() || risk_pct > 5.0 {
+        let danger_a: u8 = if view.get_flow().get_rollback_active() {
+            (110.0 + (view.get_anim_time() * 14.0).sin().abs() * 88.0).clamp(0.0, 210.0) as u8
+        } else {
+            ((risk_pct as f32 * 4.5) + (view.get_anim_time() * 7.5).sin().abs() * 42.0)
+                .clamp(18.0, 128.0) as u8
+        };
         ctx.stroke_rect(
             Rect::new(0.0, 0.0, vp_w, vp_h),
-            7.0,
-            Color::rgba(248, 68, 56, danger_a),
+            if view.get_flow().get_rollback_active() {
+                10.0
+            } else {
+                6.5
+            },
+            Color::rgba(248, 62, 52, danger_a),
         );
     }
-    if let Some(dilemma) = view.get_prestige().get_active_dilemma() {
-        draw_dilemma_modal(ctx, ptr, &lay, dilemma, view.get_anim_time());
+}
+
+/// Renders modal overlays, dilemma scrims, and transient toasts above the live VFX layer.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active frame render context.
+/// - `f32` - Viewport width in logical pixels.
+/// - `f32` - Viewport height in logical pixels.
+/// - `&HudView<'_>` - Live read-only game state snapshot.
+pub(crate) fn draw_hud_overlays(
+    ctx: &mut GameRenderContext<'_>,
+    vp_w: f32,
+    vp_h: f32,
+    view: &HudView<'_>,
+) {
+    if view.get_screen() == UiScreen::Title {
+        return;
+    }
+    let ptr: Point = view.get_pointer();
+    let safe: Rect = compute_safe_rect(vp_w, vp_h, view.get_safe_insets());
+    let mode: LayoutMode = detect_layout_mode(vp_w, vp_h, safe);
+    let is_mobile: bool = mode != LayoutMode::Desktop;
+    let lay: UiLayout =
+        compute_ui_layout(vp_w, vp_h, view.get_safe_insets(), view.get_mobile_tab());
+    if let Some(dilemma) = view.get_prestige().try_get_active_dilemma() {
+        draw_dilemma_modal(
+            ctx,
+            Size::new(vp_w, vp_h),
+            ptr,
+            &lay,
+            *dilemma,
+            view.get_anim_time(),
+        );
     }
     if view.get_toast_timer() > 0.0 && !view.get_toast_text().is_empty() {
         let max_tw: f32 = (safe.get_width() - 16.0).max(180.0);
@@ -1740,7 +2309,7 @@ pub(crate) fn draw_hud_view(
             11.0,
         );
         ctx.fill_rounded_rect(tr, Color::rgba(14, 20, 32, 246), 9.0);
-        ctx.stroke_rect(tr, 1.4, Color::rgba(255, 220, 106, 238));
+        ctx.stroke_rounded_rect(tr, 1.4, Color::rgba(255, 220, 106, 238), 9.0);
         draw_centered_text(
             ctx,
             tr,
@@ -1749,14 +2318,16 @@ pub(crate) fn draw_hud_view(
             Color::rgba(255, 242, 190, 255),
         );
     }
-    if view.get_screen() == UiScreen::Paused {
-        draw_pause_overlay(ctx, vp_w, vp_h, safe, is_mobile, ptr);
-    } else if view.get_screen() == UiScreen::Help {
-        draw_help_overlay(ctx, vp_w, vp_h, safe, ptr);
+    match view.get_screen() {
+        UiScreen::Paused => draw_pause_overlay(ctx, vp_w, vp_h, safe, is_mobile, ptr),
+        UiScreen::Help => draw_help_overlay(ctx, vp_w, vp_h, safe, ptr),
+        UiScreen::Codex => draw_codex_overlay(ctx, vp_w, vp_h, safe, ptr, view),
+        UiScreen::Settings => draw_settings_overlay(ctx, vp_w, vp_h, safe, ptr, view),
+        UiScreen::Title | UiScreen::Playing => {}
     }
 }
 
-/// Renders the safe-area-bounded animated cosmic title screen for both desktop and mobile viewports.
+/// Renders the monumental animated Olympus title screen with sculpted boulder diorama and Steam-ready menu controls.
 ///
 /// # Arguments
 ///
@@ -1764,62 +2335,94 @@ pub(crate) fn draw_hud_view(
 /// - `Rect` - Safe-area content rectangle.
 /// - `bool` - Whether mobile touch typography is active.
 /// - `Point` - Current pointer coordinate.
-/// - `f32` - Elapsed animation clock in seconds.
+/// - `&HudView<'_>` - Live read-only game state snapshot.
 fn draw_title_screen(
     ctx: &mut GameRenderContext<'_>,
     safe: Rect,
     is_mobile: bool,
     ptr: Point,
-    anim_time: f32,
+    view: &HudView<'_>,
 ) {
     let cx: f32 = safe.get_x() + safe.get_width() * 0.5;
     let compact_h: bool = safe.get_height() < 460.0;
-    let (start_r, help_r): (Rect, Rect) = title_buttons(safe);
+    let has_save: bool = view.get_has_saved_run();
+    let (pri_r, new_r, codex_r, set_r, help_r): (Rect, Rect, Rect, Rect, Rect) =
+        title_buttons(safe, has_save);
     let badge_copy: &str = if safe.get_width() < 480.0 {
         UI_BADGE_MOBILE_ZH
     } else {
         UI_BADGE_ZH
     };
     let badge_w: f32 = (estimate_text_w(badge_copy, 12.0) + 30.0).min(safe.get_width() - 12.0);
-    let badge_y: f32 = safe.get_y() + if compact_h { 6.0 } else { 18.0 };
+    let badge_y: f32 = safe.get_y() + if compact_h { 6.0 } else { 14.0 };
     let badge_r: Rect = Rect::new(cx - badge_w * 0.5, badge_y, badge_w, 28.0);
-    ctx.fill_rounded_rect(badge_r, Color::rgba(16, 22, 36, 236), 14.0);
-    ctx.stroke_rect(badge_r, 1.2, Color::rgba(255, 216, 100, 204));
+    ctx.fill_rounded_rect(badge_r, Color::rgba(14, 18, 30, 232), 14.0);
+    ctx.stroke_rounded_rect(badge_r, 1.2, Color::rgba(255, 216, 100, 212), 14.0);
     draw_centered_text(
         ctx,
         badge_r,
         badge_copy,
         12.0,
-        Color::rgba(255, 232, 152, 252),
+        Color::rgba(255, 236, 158, 252),
     );
     let title_block_h: f32 = if compact_h { 84.0 } else { 110.0 };
-    let avail_orb_span: f32 = (start_r.get_y() - badge_r.bottom() - title_block_h).max(76.0);
-    let orb_rad: f32 = (avail_orb_span * 0.30).clamp(32.0, 68.0);
-    let orb_y: f32 = badge_r.bottom() + avail_orb_span * 0.52;
-    let pulse_kick: f32 = ((anim_time * 2.1).sin() * 0.5 + 0.5) * 0.16;
-    draw_celestial_stone(
+    let avail_span: f32 = (pri_r.get_y() - badge_r.bottom() - title_block_h).max(110.0);
+    let diorama_rect: Rect = Rect::new(
+        safe.get_x() - 28.0,
+        badge_r.bottom() + 4.0,
+        safe.get_width() + 56.0,
+        safe.bottom() - badge_r.bottom() + 28.0,
+    );
+    let orb_rad: f32 = (avail_span * 0.25).clamp(38.0, 74.0);
+    let anim: f32 = view.get_anim_time();
+    draw_slope_diorama(
         ctx,
+        diorama_rect,
+        view.get_icons(),
         StoneVisual {
-            center: Point::new(cx, orb_y),
+            center: Point::new(
+                cx + orb_rad * 0.26,
+                badge_r.bottom() + 12.0 + avail_span * 0.48,
+            ),
             radius: orb_rad,
-            anim_time,
-            kick: pulse_kick,
+            anim_time: anim,
+            kick: ((anim * 2.2).sin() * 0.5 + 0.5) * 0.14,
+            boulder_rot: anim * 0.55,
+            stride_anim: anim * 3.1,
+            stride_phase: (anim * 0.75) % 1.0,
+            show_rhythm_guide: true,
+            wide_rhythm: false,
+            slope_deg: 22.0,
+            zone: if has_save {
+                view.get_flow().zone_at_altitude()
+            } else {
+                MountainZone::ScorchedRidge
+            },
             in_flow: true,
+            in_surge: false,
+            rollback_active: false,
             risk_pct: 0.0,
             combo: 8,
         },
     );
-    let title_y: f32 = (orb_y + orb_rad * 1.46).min(start_r.get_y() - title_block_h);
+    let title_y: f32 = (badge_r.bottom() + avail_span + 10.0).min(pri_r.get_y() - title_block_h);
+    let scrim_r: Rect = Rect::new(
+        safe.get_x() + 16.0,
+        title_y - 10.0,
+        safe.get_width() - 32.0,
+        safe.bottom() - title_y + 12.0,
+    );
+    ctx.fill_rounded_rect(scrim_r, Color::rgba(8, 10, 18, 152), 18.0);
     let title_font: f32 = if compact_h {
         28.0
     } else if is_mobile {
         34.0
     } else {
-        42.0
+        44.0
     };
     draw_centered_text(
         ctx,
-        Rect::new(safe.get_x(), title_y, safe.get_width(), title_font * 1.2),
+        Rect::new(safe.get_x(), title_y, safe.get_width(), title_font * 1.18),
         UI_TITLE_ZH,
         title_font,
         Color::rgba(255, 248, 228, 255),
@@ -1828,60 +2431,109 @@ fn draw_title_screen(
         ctx,
         Rect::new(
             safe.get_x(),
-            title_y + title_font * 1.15,
+            title_y + title_font * 1.12,
             safe.get_width(),
-            20.0,
+            18.0,
         ),
         UI_TITLE_EN,
-        11.8,
-        Color::rgba(255, 214, 98, 232),
+        11.6,
+        Color::rgba(255, 214, 98, 238),
     );
-    let sub_copy: &str = if safe.get_width() < 620.0 {
-        UI_SUBTITLE_MOBILE_ZH
+    let sub_copy: String = if has_save {
+        format!(
+            "已存档：轮回 {} · 海拔 {:.0}% · 存在点 {} · 顿悟 {}",
+            view.get_prestige().get_ascensions(),
+            view.get_flow().get_altitude(),
+            format_num(view.get_portfolio().get_essence()),
+            view.get_prestige().get_insight()
+        )
+    } else if safe.get_width() < 620.0 {
+        UI_SUBTITLE_MOBILE_ZH.to_string()
     } else {
-        UI_SUBTITLE_ZH
+        UI_SUBTITLE_ZH.to_string()
     };
     draw_centered_text(
         ctx,
         Rect::new(
             safe.get_x(),
-            title_y + title_font * 1.15 + 22.0,
+            title_y + title_font * 1.12 + 20.0,
             safe.get_width(),
-            24.0,
+            22.0,
         ),
-        sub_copy,
-        12.5,
-        Color::rgba(196, 216, 238, 242),
+        &sub_copy,
+        12.4,
+        Color::rgba(216, 230, 246, 245),
     );
+    let primary_lbl: &str = if has_save {
+        if is_mobile {
+            UI_BTN_CONTINUE_MOBILE_ZH
+        } else {
+            UI_BTN_CONTINUE_DESKTOP_ZH
+        }
+    } else if is_mobile {
+        UI_BTN_START_MOBILE_ZH
+    } else {
+        UI_BTN_START_DESKTOP_ZH
+    };
     draw_button(
         ctx,
-        start_r,
-        if is_mobile {
-            UI_BTN_START_MOBILE_ZH
-        } else {
-            UI_BTN_START_DESKTOP_ZH
-        },
-        15.5,
-        point_in_rect(ptr, start_r),
+        pri_r,
+        primary_lbl,
+        15.2,
+        point_in_rect(ptr, pri_r),
         true,
         true,
     );
-    draw_button(
+    if has_save {
+        draw_button(
+            ctx,
+            new_r,
+            UI_BTN_NEW_RUN_ZH,
+            13.6,
+            point_in_rect(ptr, new_r),
+            false,
+            true,
+        );
+    }
+    draw_icon_button(
+        ctx,
+        codex_r,
+        Some(view.get_icons().icon(IconKind::Codex)),
+        if is_mobile {
+            UI_BTN_CODEX_MOBILE_ZH
+        } else {
+            UI_BTN_CODEX_DESKTOP_ZH
+        },
+        12.4,
+        (point_in_rect(ptr, codex_r), false, true),
+    );
+    draw_icon_button(
+        ctx,
+        set_r,
+        Some(view.get_icons().icon(IconKind::Settings)),
+        if is_mobile {
+            UI_BTN_SETTINGS_MOBILE_ZH
+        } else {
+            UI_BTN_SETTINGS_DESKTOP_ZH
+        },
+        12.4,
+        (point_in_rect(ptr, set_r), false, true),
+    );
+    draw_icon_button(
         ctx,
         help_r,
+        Some(view.get_icons().icon(IconKind::Guide)),
         if is_mobile {
             UI_BTN_HELP_MOBILE_ZH
         } else {
             UI_BTN_HELP_DESKTOP_ZH
         },
-        13.2,
-        point_in_rect(ptr, help_r),
-        false,
-        true,
+        12.4,
+        (point_in_rect(ptr, help_r), false, true),
     );
 }
 
-/// Renders the safe-area-bounded top ledger bar with Essence medallion, passive telemetry, Zeigarnik progress strip, and icon controls.
+/// Renders the safe-area-bounded top ledger bar with Essence medallion, synergy/zone telemetry, milestone strip, and icon controls.
 ///
 /// # Arguments
 ///
@@ -1918,10 +2570,19 @@ fn draw_top_bar(ctx: &mut GameRenderContext<'_>, ptr: Point, lay: &UiLayout, vie
         icons.icon(IconKind::Essence),
     );
     let text_x: f32 = anchor.get_x() + gem_sz * 0.5 + 8.0;
-    let max_ledger_w: f32 = (lay.get_mute_btn().get_x() - text_x - 10.0).max(80.0);
+    let right_limit: f32 = if mode == LayoutMode::Desktop {
+        lay.get_codex_btn().get_x()
+    } else {
+        lay.get_mute_btn().get_x()
+    };
+    let max_ledger_w: f32 = (right_limit - text_x - 10.0).max(80.0);
+    let syn_cnt: usize = SynergyKind::count_active(
+        view.get_prestige().get_school(),
+        view.get_portfolio().get_relic_mask(),
+    );
     if mode == LayoutMode::MobileLandscape {
         let line: String = format!(
-            "{}  (+{}/s · 顿悟{} x{:.1})",
+            "{} (+{}/s · 顿悟{} x{:.1})",
             format_num(view.get_portfolio().get_essence()),
             format_num(view.get_passive_eps()),
             view.get_prestige().get_insight(),
@@ -1932,15 +2593,15 @@ fn draw_top_bar(ctx: &mut GameRenderContext<'_>, ptr: Point, lay: &UiLayout, vie
             Point::new(text_x, bar.get_y() + 12.0),
             max_ledger_w,
             &line,
-            15.0,
+            14.5,
             Color::rgba(255, 232, 134, 255),
         );
     } else {
         let bal_font: f32 = if mode == LayoutMode::MobilePortrait {
-            17.5
+            17.0
         } else {
-            20.5
-        } + lp * 2.2;
+            20.0
+        } + lp * 2.0;
         let bal_text: String = format!("存在点 {}", format_num(view.get_portfolio().get_essence()));
         draw_fitted_text(
             ctx,
@@ -1952,16 +2613,17 @@ fn draw_top_bar(ctx: &mut GameRenderContext<'_>, ptr: Point, lay: &UiLayout, vie
         );
         let sub_text: String = if mode == LayoutMode::MobilePortrait {
             format!(
-                "+{}/s · 顿悟 {} (x{:.2})",
+                "+{}/s · 顿悟{} · 羁绊{}",
                 format_num(view.get_passive_eps()),
                 view.get_prestige().get_insight(),
-                view.get_prestige().global_multiplier()
+                syn_cnt
             )
         } else {
             format!(
-                "+{}/s · 顿悟 {} (全局 x{:.2}) · {:.0} FPS",
+                "+{}/s · 顿悟 {} · 淬炼 {} · 全局 x{:.2} · {:.0} FPS",
                 format_num(view.get_passive_eps()),
                 view.get_prestige().get_insight(),
+                view.get_prestige().get_tragic_resolve(),
                 view.get_prestige().global_multiplier(),
                 view.get_fps()
             )
@@ -1971,17 +2633,17 @@ fn draw_top_bar(ctx: &mut GameRenderContext<'_>, ptr: Point, lay: &UiLayout, vie
             Point::new(text_x, bar.get_y() + 31.0),
             max_ledger_w,
             &sub_text,
-            11.2,
-            Color::rgba(184, 208, 236, 240),
+            11.0,
+            Color::rgba(186, 210, 238, 240),
         );
     }
     if mode == LayoutMode::Desktop {
-        let ms_w: f32 = (bar.get_width() - 620.0).clamp(210.0, 410.0);
-        let ms_x: f32 = bar.get_x() + (bar.get_width() - ms_w) * 0.5 - 16.0;
-        if ms_x > text_x + 190.0 && ms_x + ms_w < lay.get_mute_btn().get_x() - 12.0 {
+        let ms_w: f32 = (bar.get_width() - 690.0).clamp(200.0, 390.0);
+        let ms_x: f32 = bar.get_x() + (bar.get_width() - ms_w) * 0.5 - 26.0;
+        if ms_x > text_x + 210.0 && ms_x + ms_w < lay.get_codex_btn().get_x() - 10.0 {
             let ms_box: Rect = Rect::new(ms_x, bar.get_y() + 8.0, ms_w, 44.0);
-            ctx.fill_rounded_rect(ms_box, Color::rgba(18, 24, 36, 236), 10.0);
-            ctx.stroke_rect(ms_box, 1.1, Color::rgba(255, 214, 96, 118));
+            ctx.fill_rounded_rect(ms_box, Color::rgba(16, 22, 34, 236), 10.0);
+            ctx.stroke_rounded_rect(ms_box, 1.1, Color::rgba(255, 214, 96, 118), 10.0);
             let ms_line: String = format!(
                 "{} ({:.0}%)",
                 view.get_milestone_label(),
@@ -1992,85 +2654,113 @@ fn draw_top_bar(ctx: &mut GameRenderContext<'_>, ptr: Point, lay: &UiLayout, vie
                 Point::new(ms_x + 10.0, ms_box.get_y() + 5.0),
                 ms_w - 20.0,
                 &ms_line,
-                11.2,
+                11.0,
                 Color::rgba(248, 240, 212, 250),
             );
             let bar_bg: Rect = Rect::new(ms_x + 10.0, ms_box.get_y() + 28.0, ms_w - 20.0, 7.0);
             ctx.fill_rounded_rect(bar_bg, Color::rgba(30, 38, 54, 236), 3.5);
-            let fill_w: f32 =
-                (bar_bg.get_width() * view.get_milestone_frac().clamp(0.0, 1.0)).max(4.0);
-            ctx.fill_rounded_rect(
-                Rect::new(bar_bg.get_x(), bar_bg.get_y(), fill_w, bar_bg.get_height()),
-                Color::rgba(255, 208, 78, 252),
-                3.5,
-            );
+            let ms_frac: f32 = view.get_milestone_frac().clamp(0.0, 1.0);
+            if ms_frac > 0.005 {
+                let fill_w: f32 = (bar_bg.get_width() * ms_frac).max(4.0);
+                ctx.fill_rounded_rect(
+                    Rect::new(bar_bg.get_x(), bar_bg.get_y(), fill_w, 7.0),
+                    Color::rgba(255, 214, 86, 250),
+                    3.5,
+                );
+            }
         }
-    } else if mode == LayoutMode::MobilePortrait {
-        let strip_x: f32 = bar.get_x() + 10.0;
-        let strip_w: f32 = bar.get_width() - 20.0;
-        let strip_y: f32 = bar.get_y() + 51.0;
-        ctx.fill_rounded_rect(
-            Rect::new(strip_x, strip_y, strip_w, 8.0),
-            Color::rgba(26, 34, 48, 236),
-            4.0,
-        );
-        let fill_w: f32 = (strip_w * view.get_milestone_frac().clamp(0.0, 1.0)).max(6.0);
-        ctx.fill_rounded_rect(
-            Rect::new(strip_x, strip_y, fill_w, 8.0),
-            Color::rgba(255, 210, 82, 248),
-            4.0,
-        );
     }
-    let sound_icon: ImageBuffer = icons.icon(if view.get_muted() {
+    let muted: bool = view.get_settings().get_muted();
+    let sound_icon: ImageBuffer = icons.icon(if muted {
         IconKind::SoundOff
     } else {
         IconKind::SoundOn
     });
-    let is_desktop: bool = mode == LayoutMode::Desktop;
-    let mute_lbl: &str = if !is_desktop {
-        ""
-    } else if view.get_muted() {
-        UI_BTN_MUTE_OFF_ZH
+    if mode == LayoutMode::Desktop {
+        let codex_lbl: String = format!("圣物 {}/6", view.get_portfolio().owned_relic_count());
+        draw_icon_button(
+            ctx,
+            lay.get_codex_btn(),
+            Some(icons.icon(IconKind::Codex)),
+            &codex_lbl,
+            11.8,
+            (point_in_rect(ptr, lay.get_codex_btn()), syn_cnt > 0, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_mute_btn(),
+            Some(sound_icon),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_mute_btn()), false, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_settings_btn(),
+            Some(icons.icon(IconKind::Settings)),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_settings_btn()), false, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_help_btn(),
+            Some(icons.icon(IconKind::Guide)),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_help_btn()), false, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_pause_btn(),
+            Some(icons.icon(IconKind::Pause)),
+            UI_BTN_PAUSE_ZH,
+            11.6,
+            (point_in_rect(ptr, lay.get_pause_btn()), false, true),
+        );
     } else {
-        UI_BTN_MUTE_ON_ZH
-    };
-    draw_icon_button(
-        ctx,
-        lay.get_mute_btn(),
-        Some(sound_icon),
-        mute_lbl,
-        11.2,
-        (point_in_rect(ptr, lay.get_mute_btn()), false, true),
-    );
-    draw_icon_button(
-        ctx,
-        lay.get_help_btn(),
-        Some(icons.icon(IconKind::Guide)),
-        if is_desktop {
-            UI_BTN_HELP_DESKTOP_ZH
-        } else {
-            ""
-        },
-        11.2,
-        (point_in_rect(ptr, lay.get_help_btn()), false, true),
-    );
-    draw_icon_button(
-        ctx,
-        lay.get_pause_btn(),
-        Some(icons.icon(IconKind::Pause)),
-        if is_desktop { UI_BTN_PAUSE_ZH } else { "" },
-        11.2,
-        (point_in_rect(ptr, lay.get_pause_btn()), false, true),
-    );
+        draw_icon_button(
+            ctx,
+            lay.get_mute_btn(),
+            Some(sound_icon),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_mute_btn()), false, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_codex_btn(),
+            Some(icons.icon(IconKind::Codex)),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_codex_btn()), syn_cnt > 0, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_settings_btn(),
+            Some(icons.icon(IconKind::Settings)),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_settings_btn()), false, true),
+        );
+        draw_icon_button(
+            ctx,
+            lay.get_pause_btn(),
+            Some(icons.icon(IconKind::Pause)),
+            "",
+            11.0,
+            (point_in_rect(ptr, lay.get_pause_btn()), false, true),
+        );
+    }
 }
 
-/// Renders one rich economic production-factor card with procedural medallion icon, owned count, cost pill, and affordability bar.
+/// Renders one economic production asset card with discounted marginal cost and affordability highlight.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
-/// - `Rect` - Card bounding rectangle.
-/// - `(usize, AssetKind, bool)` - `(slot_index, asset_kind, compact_mobile_card)`.
+/// - `Rect` - Asset card rectangle.
+/// - `(usize, AssetKind, bool)` - `(hotkey_idx, asset_kind, compact_mobile)`.
 /// - `Point` - Current pointer coordinate.
 /// - `&HudView<'_>` - Live game state snapshot.
 fn draw_asset_card(
@@ -2085,130 +2775,105 @@ fn draw_asset_card(
     }
     let (idx, kind, compact): (usize, AssetKind, bool) = meta;
     let port: &Portfolio = view.get_portfolio();
-    let cost: f64 = port.asset_cost(kind);
+    let cost: f64 = port.asset_cost_with_discount(kind, view.get_asset_discount());
     let owned: u32 = port.asset_count(kind);
     let afford: bool = port.get_essence() >= cost;
-    let afford_ratio: f32 = if cost > 0.0 {
-        (port.get_essence() / cost).clamp(0.0, 1.0) as f32
-    } else {
-        1.0
-    };
     let hovered: bool = point_in_rect(ptr, rect);
-    if afford && hovered {
-        ctx.fill_rounded_rect(
-            Rect::new(
-                rect.get_x() - 2.0,
-                rect.get_y() - 2.0,
-                rect.get_width() + 4.0,
-                rect.get_height() + 4.0,
-            ),
-            Color::rgba(96, 238, 162, 42),
-            12.0,
-        );
-    }
     let bg: Color = if afford {
         if hovered {
-            Color::rgba(34, 54, 68, 246)
+            Color::rgba(36, 52, 74, 248)
         } else {
-            Color::rgba(21, 34, 47, 238)
+            Color::rgba(22, 32, 48, 240)
         }
     } else {
-        Color::rgba(16, 20, 30, 212)
+        Color::rgba(15, 20, 31, 214)
     };
     let border: Color = if afford {
-        Color::rgba(102, 240, 166, if hovered { 250 } else { 188 })
+        if hovered {
+            Color::rgba(255, 224, 112, 245)
+        } else {
+            Color::rgba(104, 238, 168, 178)
+        }
     } else {
-        Color::rgba(128, 156, 194, 52)
+        Color::rgba(136, 162, 198, 52)
     };
     ctx.fill_rounded_rect(rect, bg, 10.0);
-    ctx.fill_rounded_rect(
-        Rect::new(
-            rect.get_x() + 4.0,
-            rect.bottom() - 4.5,
-            (rect.get_width() - 8.0) * afford_ratio,
-            3.0,
-        ),
-        if afford {
-            Color::rgba(106, 244, 170, 238)
-        } else {
-            Color::rgba(255, 200, 84, 156)
-        },
-        1.5,
-    );
-    ctx.stroke_rect(rect, if afford && hovered { 1.6 } else { 1.1 }, border);
-    let icon_sz: f32 = if compact {
-        (rect.get_height() * 0.44).clamp(20.0, 28.0)
-    } else {
-        34.0
-    };
+    ctx.stroke_rounded_rect(rect, if afford { 1.4 } else { 1.0 }, border, 10.0);
+    let isz: f32 = (rect.get_height() * 0.62).clamp(24.0, 34.0);
     ctx.draw_image(
-        Rect::new(rect.get_x() + 8.0, rect.get_y() + 7.0, icon_sz, icon_sz),
+        Rect::new(
+            rect.get_x() + 8.0,
+            rect.get_y() + (rect.get_height() - isz) * 0.5,
+            isz,
+            isz,
+        ),
         view.get_icons().icon(IconKind::for_asset(kind)),
     );
-    let text_x: f32 = rect.get_x() + icon_sz + 14.0;
-    let cost_lbl: String = if compact {
-        format_num(cost)
-    } else {
-        format!("花费 {}", format_num(cost))
-    };
-    let cost_font: f32 = if compact { 11.2 } else { 11.8 };
-    let cost_w: f32 = estimate_text_w(&cost_lbl, cost_font);
-    ctx.draw_text(
-        Point::new(
-            (rect.right() - cost_w - 8.0).max(text_x + 36.0),
-            rect.get_y() + 8.0,
-        ),
-        cost_lbl,
-        cost_font,
-        if afford {
-            Color::rgba(116, 246, 172, 252)
-        } else {
-            Color::rgba(242, 130, 130, 218)
-        },
-    );
-    let title_str: String = if compact {
+    let tx: f32 = rect.get_x() + isz + 14.0;
+    let tw: f32 = (rect.right() - tx - 10.0).max(48.0);
+    let title: String = if compact {
         format!("{} ×{}", kind.name_zh(), owned)
     } else {
-        format!("[{}] {} ×{}", idx + 1, kind.name_zh(), owned)
+        format!("[{}] {}  ×{}", idx + 1, kind.name_zh(), owned)
     };
-    let title_max_w: f32 = (rect.right() - text_x - cost_w - 14.0).max(42.0);
     draw_fitted_text(
         ctx,
-        Point::new(text_x, rect.get_y() + 7.0),
-        title_max_w,
-        &title_str,
-        if compact { 12.0 } else { 13.0 },
+        Point::new(tx, rect.get_y() + 6.0),
+        tw,
+        &title,
+        if compact { 11.4 } else { 12.2 },
         if afford {
-            Color::rgba(248, 252, 255, 255)
+            Color::rgba(246, 250, 255, 252)
         } else {
-            Color::rgba(182, 196, 216, 222)
+            Color::rgba(164, 180, 202, 220)
         },
     );
-    if rect.get_height() >= 46.0 {
-        let desc_y: f32 = if compact {
-            rect.bottom() - 21.0
-        } else {
-            rect.get_y() + 33.0
-        };
-        let desc_x: f32 = if compact { rect.get_x() + 8.0 } else { text_x };
+    if compact {
         draw_fitted_text(
             ctx,
-            Point::new(desc_x, desc_y),
-            rect.right() - desc_x - 8.0,
+            Point::new(tx, rect.get_y() + rect.get_height() * 0.40),
+            tw,
             kind.desc_zh(),
-            if compact { 10.2 } else { 11.0 },
-            Color::rgba(166, 194, 222, 232),
+            9.6,
+            Color::rgba(198, 218, 242, 234),
+        );
+        let cost_lbl: String = format!("费用 {}", format_num(cost));
+        draw_fitted_text(
+            ctx,
+            Point::new(tx, rect.get_y() + rect.get_height() * 0.70),
+            tw,
+            &cost_lbl,
+            10.2,
+            if afford {
+                Color::rgba(128, 246, 178, 250)
+            } else {
+                Color::rgba(154, 170, 194, 214)
+            },
+        );
+    } else {
+        let sub: String = format!("{} · 费用 {}", kind.desc_zh(), format_num(cost));
+        draw_fitted_text(
+            ctx,
+            Point::new(tx, rect.get_y() + rect.get_height() * 0.52),
+            tw,
+            &sub,
+            10.8,
+            if afford {
+                Color::rgba(128, 246, 178, 248)
+            } else {
+                Color::rgba(142, 158, 182, 202)
+            },
         );
     }
 }
 
-/// Renders one philosophical school card with classical emblem icon and active school aura.
+/// Renders one philosophical doctrine card with classical emblem icon and active highlight.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
-/// - `Rect` - School card rectangle.
-/// - `School` - Philosophical school represented by this card.
+/// - `Rect` - Doctrine card rectangle.
+/// - `School` - Philosophical doctrine represented by this card.
 /// - `Point` - Current pointer coordinate.
 /// - `&HudView<'_>` - Live game state snapshot.
 fn draw_school_card(
@@ -2237,14 +2902,14 @@ fn draw_school_card(
         );
     }
     let bg: Color = if is_active {
-        Color::rgba(36, 48, 70, 246)
+        Color::rgba(36, 48, 70, 248)
     } else if hovered {
         Color::rgba(28, 36, 54, 236)
     } else {
-        Color::rgba(19, 24, 36, 222)
+        Color::rgba(19, 24, 36, 224)
     };
     ctx.fill_rounded_rect(rect, bg, 9.0);
-    ctx.stroke_rect(
+    ctx.stroke_rounded_rect(
         rect,
         if is_active { 1.7 } else { 1.0 },
         if is_active {
@@ -2252,11 +2917,12 @@ fn draw_school_card(
         } else {
             Color::rgba(255, 255, 255, 48)
         },
+        9.0,
     );
-    let isz: f32 = (rect.get_height() * 0.56).clamp(18.0, 24.0);
+    let isz: f32 = (rect.get_height() * 0.56).clamp(16.0, 22.0);
     ctx.draw_image(
         Rect::new(
-            rect.get_x() + 8.0,
+            rect.get_x() + 6.0,
             rect.get_y() + (rect.get_height() - isz) * 0.5,
             isz,
             isz,
@@ -2264,16 +2930,16 @@ fn draw_school_card(
         view.get_icons().icon(IconKind::for_school(school)),
     );
     let label_rect: Rect = Rect::new(
-        rect.get_x() + isz + 10.0,
+        rect.get_x() + isz + 7.0,
         rect.get_y(),
-        (rect.get_width() - isz - 14.0).max(32.0),
+        (rect.get_width() - isz - 10.0).max(28.0),
         rect.get_height(),
     );
     draw_centered_text(
         ctx,
         label_rect,
         school.name_zh(),
-        12.2,
+        11.6,
         if is_active {
             sc_col
         } else {
@@ -2282,7 +2948,7 @@ fn draw_school_card(
     );
 }
 
-/// Renders the desktop left panel containing economic assets, philosophical schools, and Eternal Recurrence ascension.
+/// Renders the desktop left panel containing economic assets, five philosophical doctrines, and Eternal Return ascension.
 ///
 /// # Arguments
 ///
@@ -2304,35 +2970,45 @@ fn draw_left_panel(
         Point::new(panel.get_x() + 14.0, panel.get_y() + 13.0),
         panel.get_width() - 28.0,
         UI_LEFT_HEADER_ZH,
-        13.2,
+        13.0,
         Color::rgba(255, 228, 134, 252),
     );
     let assets: [AssetKind; 4] = AssetKind::all();
     for (idx, rect) in lay.get_asset_btns().iter().enumerate() {
         draw_asset_card(ctx, *rect, (idx, assets[idx], false), ptr, view);
     }
-    let school_hdr_y: f32 = lay.get_school_btns()[0].get_y() - 23.0;
+    let school_hdr_y: f32 = lay.get_school_btns()[0].get_y() - 21.0;
     draw_fitted_text(
         ctx,
         Point::new(panel.get_x() + 14.0, school_hdr_y),
         panel.get_width() - 28.0,
         UI_SCHOOL_HEADER_ZH,
-        12.8,
+        12.4,
         Color::rgba(168, 218, 255, 250),
     );
-    let schools: [School; 4] = School::all();
+    let schools: [School; 5] = School::all();
     for (idx, rect) in lay.get_school_btns().iter().enumerate() {
         draw_school_card(ctx, *rect, schools[idx], ptr, view);
     }
-    let desc_y: f32 = lay.get_school_btns()[3].bottom() + 8.0;
-    if desc_y + 18.0 < lay.get_ascend_btn().get_y() {
+    let desc_y: f32 = lay.get_school_btns()[4].bottom() + 7.0;
+    if desc_y + 16.0 < lay.get_ascend_btn().get_y() {
         draw_fitted_text(
             ctx,
             Point::new(panel.get_x() + 14.0, desc_y),
             panel.get_width() - 28.0,
             active_school.desc_zh(),
-            11.2,
+            10.8,
             active_school.color(),
+        );
+    }
+    if desc_y + 34.0 < lay.get_ascend_btn().get_y() {
+        draw_fitted_text(
+            ctx,
+            Point::new(panel.get_x() + 14.0, desc_y + 17.0),
+            panel.get_width() - 28.0,
+            active_school.tradeoff_zh(),
+            10.2,
+            Color::rgba(202, 218, 240, 242),
         );
     }
     let pending: u64 = view
@@ -2347,14 +3023,14 @@ fn draw_left_panel(
         ctx,
         lay.get_ascend_btn(),
         &ascend_lbl,
-        12.8,
+        12.4,
         point_in_rect(ptr, lay.get_ascend_btn()),
         pending > 0,
         pending > 0,
     );
 }
 
-/// Renders the central Fate Crystal arena across desktop, mobile portrait, and mobile landscape modes.
+/// Renders the panoramic center mountain slope arena with animated Sisyphus, sculpted boulder, stamina/grip bars, Titan Surge, and rollback catch alert.
 ///
 /// # Arguments
 ///
@@ -2374,97 +3050,120 @@ fn draw_center_panel(
     let is_mobile: bool = lay.get_mode() != LayoutMode::Desktop;
     let flow: &FlowEngine = view.get_flow();
     let school: School = view.get_prestige().get_school();
+    let zone: MountainZone = flow.zone_at_altitude();
+    let weather: WeatherKind = flow.get_weather();
     let in_flow: bool = flow.get_in_flow();
+    let in_surge: bool = flow.get_surge_secs() > 0.0;
     let risk_pct: f64 = flow.collapse_risk(school) * 100.0;
-    let accent: Color = if risk_pct > 7.5 {
-        Color::rgba(255, 96, 76, 255)
+    let accent: Color = if flow.get_rollback_active() || risk_pct > 7.5 {
+        Color::rgba(255, 86, 68, 255)
+    } else if in_surge {
+        Color::rgba(255, 224, 92, 255)
     } else if in_flow {
-        Color::rgba(255, 214, 86, 255)
+        Color::rgba(255, 210, 82, 255)
     } else {
-        Color::rgba(116, 192, 255, 255)
+        zone.accent_color()
     };
-    draw_glass_panel(ctx, panel, accent, in_flow || risk_pct > 7.5);
-    let pad_x: f32 = if is_mobile { 12.0 } else { 18.0 };
+    let glow_active: bool = flow.get_rollback_active() || (in_flow || in_surge);
+    draw_monumental_panel(ctx, panel, accent, glow_active, 38);
+    let pad_x: f32 = if is_mobile { 10.0 } else { 16.0 };
+    let hdr_strip: Rect = Rect::new(
+        panel.get_x() + 6.0,
+        panel.get_y() + 4.0,
+        panel.get_width() - 12.0,
+        if is_mobile { 62.0 } else { 70.0 },
+    );
+    ctx.fill_rounded_rect(hdr_strip, Color::rgba(8, 11, 20, 168), 10.0);
     let bar_w: f32 = (panel.get_width() - pad_x * 2.0).max(120.0);
-    let pill_w: f32 = if is_mobile { 122.0 } else { 152.0 };
+    let pill_w: f32 = if is_mobile { 116.0 } else { 148.0 };
     let flow_pill: Rect = Rect::new(
         panel.right() - pill_w - pad_x,
         panel.get_y() + 8.0,
         pill_w,
         22.0,
     );
+    let header_str: String = format!(
+        "{} ({:.0}°) · {}",
+        zone.name_zh(),
+        zone.slope_degrees(),
+        weather.name_zh()
+    );
     draw_fitted_text(
         ctx,
         Point::new(panel.get_x() + pad_x, panel.get_y() + 10.0),
         (flow_pill.get_x() - panel.get_x() - pad_x - 8.0).max(80.0),
-        if is_mobile {
-            UI_CENTER_HEADER_MOBILE_ZH
-        } else {
-            UI_CENTER_HEADER_ZH
-        },
-        if is_mobile { 12.2 } else { 13.2 },
-        Color::rgba(255, 228, 134, 252),
+        &header_str,
+        if is_mobile { 11.4 } else { 12.8 },
+        zone.accent_color(),
     );
     ctx.fill_rounded_rect(
         flow_pill,
-        if in_flow {
+        if in_surge {
+            Color::rgba(255, 168, 42, 250)
+        } else if in_flow {
             Color::rgba(236, 180, 46, 245)
         } else {
-            Color::rgba(24, 30, 44, 228)
+            Color::rgba(22, 28, 42, 232)
         },
         11.0,
     );
-    ctx.stroke_rect(
+    ctx.stroke_rounded_rect(
         flow_pill,
         1.1,
-        if in_flow {
-            Color::rgba(255, 246, 190, 250)
+        if in_surge || in_flow {
+            Color::rgba(255, 248, 200, 250)
         } else {
-            Color::rgba(130, 168, 218, 74)
+            Color::rgba(130, 168, 218, 78)
         },
+        11.0,
     );
     draw_centered_text(
         ctx,
         flow_pill,
-        if in_flow {
+        if in_surge {
+            UI_SURGE_ACTIVE_ZH
+        } else if in_flow {
             UI_FLOW_ACTIVE_ZH
         } else {
             UI_FLOW_IDLE_ZH
         },
-        10.5,
-        if in_flow {
+        10.2,
+        if in_surge || in_flow {
             Color::rgba(14, 16, 24, 255)
         } else {
-            Color::rgba(186, 206, 232, 234)
+            Color::rgba(186, 206, 232, 236)
         },
     );
     let alt: f32 = flow.get_altitude();
     let mult: f64 = flow.altitude_multiplier(school);
-    let bar_y: f32 = panel.get_y() + if is_mobile { 34.0 } else { 44.0 };
+    let bar_y: f32 = panel.get_y() + if is_mobile { 33.0 } else { 39.0 };
     let alt_lbl: String = format!(
-        "海拔 {:.0}% · 倍率 x{:.1} · 熵崩 {:.1}%",
-        alt, mult, risk_pct
+        "海拔 {:.0}% · 倍率 x{:.1} · 滑坡风险 {:.1}% · {}",
+        alt,
+        mult,
+        risk_pct,
+        weather.effect_zh()
     );
     draw_fitted_text(
         ctx,
         Point::new(panel.get_x() + pad_x, bar_y),
         bar_w,
         &alt_lbl,
-        if is_mobile { 11.2 } else { 12.2 },
+        if is_mobile { 10.6 } else { 11.8 },
         if risk_pct > 6.0 {
             Color::rgba(255, 132, 106, 255)
         } else {
-            Color::rgba(228, 240, 252, 248)
+            Color::rgba(236, 244, 254, 250)
         },
     );
-    let track_h: f32 = if is_mobile { 9.0 } else { 12.0 };
+    let track_h: f32 = if is_mobile { 8.0 } else { 10.0 };
     let track: Rect = Rect::new(
         panel.get_x() + pad_x,
-        bar_y + if is_mobile { 17.0 } else { 20.0 },
+        bar_y + if is_mobile { 15.0 } else { 18.0 },
         bar_w,
         track_h,
     );
-    ctx.fill_rounded_rect(track, Color::rgba(24, 30, 44, 240), track_h * 0.5);
+    ctx.fill_rounded_rect(track, Color::rgba(22, 28, 42, 242), track_h * 0.5);
     ctx.fill_rounded_rect(
         Rect::new(
             track.get_x() + track.get_width() * 0.5,
@@ -2472,7 +3171,7 @@ fn draw_center_panel(
             track.get_width() * 0.5,
             track_h,
         ),
-        Color::rgba(240, 72, 62, 36),
+        Color::rgba(240, 72, 62, 42),
         track_h * 0.5,
     );
     for tick_pct in [0.25_f32, 0.50, 0.75] {
@@ -2480,17 +3179,11 @@ fn draw_center_panel(
         ctx.draw_line(
             Point::new(tx, track.get_y()),
             Point::new(tx, track.bottom()),
-            1.1,
-            Color::rgba(255, 255, 255, 78),
+            1.2,
+            Color::rgba(255, 255, 255, 92),
         );
     }
-    let fill_col: Color = if alt >= 75.0 {
-        Color::rgba(255, 96, 72, 252)
-    } else if alt >= 50.0 {
-        Color::rgba(255, 196, 64, 252)
-    } else {
-        Color::rgba(86, 234, 168, 250)
-    };
+    let fill_col: Color = zone.accent_color();
     let fill_w: f32 = (track.get_width() * (alt / 100.0).clamp(0.0, 1.0)).max(5.0);
     ctx.fill_rounded_rect(
         Rect::new(track.get_x(), track.get_y(), fill_w, track_h),
@@ -2500,28 +3193,56 @@ fn draw_center_panel(
     let oc: Point = lay.get_orb_center();
     let cx: f32 = oc.get_x() + shake.0;
     let cy: f32 = oc.get_y() + shake.1;
-    let base_r: f32 = lay.get_orb_radius();
+    let zoom_scale: f32 = (1.0 + view.get_camera_zoom()).clamp(0.88, 1.16);
+    let base_r: f32 = lay.get_orb_radius() * zoom_scale;
     let pulse: f32 =
-        flow.get_stone_pulse() * (base_r * 0.12) + (view.get_anim_time() * 3.1).sin() * 2.2;
-    draw_celestial_stone(
+        flow.get_stone_pulse() * (base_r * 0.09) + (view.get_anim_time() * 3.1).sin() * 1.8;
+    let wide_rhythm: bool = view.get_portfolio().has_relic(RelicKind::ChalkOfAtlas);
+    let gauge_y: f32 = lay.get_surge_btn().get_y() - if is_mobile { 14.0 } else { 26.0 };
+    let stage_rect: Rect = Rect::new(
+        panel.get_x(),
+        panel.get_y(),
+        panel.get_width(),
+        (gauge_y - 16.0 - panel.get_y()).max(110.0),
+    );
+    draw_slope_diorama(
         ctx,
+        stage_rect,
+        view.get_icons(),
         StoneVisual {
             center: Point::new(cx, cy),
             radius: base_r + pulse,
             anim_time: view.get_anim_time(),
             kick: view.get_impact_kick(),
+            boulder_rot: flow.get_boulder_rot(),
+            stride_anim: flow.get_sisyphus_stride_anim(),
+            stride_phase: flow.get_stride_phase(),
+            show_rhythm_guide: view.get_settings().get_rhythm_guide(),
+            wide_rhythm,
+            slope_deg: zone.slope_degrees(),
+            zone,
             in_flow,
+            in_surge,
+            rollback_active: flow.get_rollback_active(),
             risk_pct,
             combo: flow.get_combo(),
         },
     );
     let pot_val: f64 = flow.get_pending_pot() * mult;
-    let plate_w: f32 = if is_mobile { 148.0 } else { 176.0 };
-    let plate_h: f32 = if is_mobile { 40.0 } else { 50.0 };
-    let pot_plate: Rect = Rect::new(cx - plate_w * 0.5, cy - plate_h * 0.5, plate_w, plate_h);
-    ctx.fill_rounded_rect(pot_plate, Color::rgba(10, 14, 24, 198), 11.0);
-    ctx.stroke_rect(pot_plate, 1.1, Color::rgba(255, 238, 176, 168));
-    let pot_str: String = format!("待结算 {}", format_num(pot_val));
+    let plate_w: f32 = if is_mobile { 172.0 } else { 224.0 };
+    let plate_h: f32 = if is_mobile { 36.0 } else { 44.0 };
+    let plate_y: f32 = (track.bottom() + 6.0)
+        .min(cy - base_r - plate_h - 10.0)
+        .max(track.bottom() + 3.0);
+    let pot_plate: Rect = Rect::new(
+        panel.get_x() + (panel.get_width() - plate_w) * 0.5,
+        plate_y,
+        plate_w,
+        plate_h,
+    );
+    ctx.fill_rounded_rect(pot_plate, Color::rgba(10, 14, 24, 224), 11.0);
+    ctx.stroke_rounded_rect(pot_plate, 1.2, Color::rgba(255, 234, 162, 185), 11.0);
+    let pot_str: String = format!("待结算奖池 {}", format_num(pot_val));
     draw_centered_text(
         ctx,
         Rect::new(
@@ -2531,7 +3252,7 @@ fn draw_center_panel(
             plate_h * 0.54,
         ),
         &pot_str,
-        if is_mobile { 13.8 } else { 16.8 },
+        if is_mobile { 12.6 } else { 15.8 },
         Color::rgba(255, 238, 164, 255),
     );
     draw_centered_text(
@@ -2547,10 +3268,115 @@ fn draw_center_panel(
         } else {
             UI_ORB_HINT_DESKTOP_ZH
         },
-        if is_mobile { 9.8 } else { 10.8 },
+        if is_mobile { 9.0 } else { 10.2 },
         Color::rgba(198, 220, 246, 238),
     );
-    let can_cashout: bool = flow.get_pending_pot() > 0.01;
+    if flow.get_rollback_active() {
+        let alert_w: f32 = (panel.get_width() - 28.0).clamp(210.0, 380.0);
+        let alert_r: Rect = Rect::new(
+            panel.get_x() + (panel.get_width() - alert_w) * 0.5,
+            cy - 26.0,
+            alert_w,
+            52.0,
+        );
+        ctx.fill_rounded_rect(alert_r, Color::rgba(168, 22, 24, 244), 12.0);
+        ctx.stroke_rounded_rect(alert_r, 2.2, Color::rgba(255, 236, 138, 252), 12.0);
+        let catch_lbl: String = format!(
+            "{} ({:.2}s)",
+            UI_ROLLBACK_CATCH_ZH,
+            flow.get_rollback_timer().max(0.0)
+        );
+        draw_centered_text(
+            ctx,
+            alert_r,
+            &catch_lbl,
+            13.4,
+            Color::rgba(255, 248, 212, 255),
+        );
+    }
+    let half_gw: f32 = (bar_w - 10.0) * 0.5;
+    let stam_frac: f32 = (flow.get_stamina() / MAX_GAUGE_VALUE).clamp(0.0, 1.0);
+    let grip_frac: f32 = (flow.get_grip() / MAX_GAUGE_VALUE).clamp(0.0, 1.0);
+    let stam_lbl: String = format!("体力 {:.0}%", flow.get_stamina());
+    let grip_lbl: String = format!("抓地 {:.0}%", flow.get_grip());
+    let lbl_font: f32 = if is_mobile { 9.8 } else { 10.5 };
+    let lbl_y: f32 = gauge_y - if is_mobile { 12.5 } else { 14.0 };
+    draw_fitted_text(
+        ctx,
+        Point::new(panel.get_x() + pad_x, lbl_y),
+        half_gw,
+        &stam_lbl,
+        lbl_font,
+        Color::rgba(132, 246, 178, 245),
+    );
+    draw_fitted_text(
+        ctx,
+        Point::new(panel.get_x() + pad_x + half_gw + 10.0, lbl_y),
+        half_gw,
+        &grip_lbl,
+        lbl_font,
+        if grip_frac < 0.35 {
+            Color::rgba(255, 118, 96, 250)
+        } else {
+            Color::rgba(146, 210, 255, 245)
+        },
+    );
+    let stam_r: Rect = Rect::new(panel.get_x() + pad_x, gauge_y, half_gw, 7.0);
+    let grip_r: Rect = Rect::new(
+        panel.get_x() + pad_x + half_gw + 10.0,
+        gauge_y,
+        half_gw,
+        7.0,
+    );
+    ctx.fill_rounded_rect(stam_r, Color::rgba(22, 28, 42, 236), 3.5);
+    ctx.fill_rounded_rect(
+        Rect::new(
+            stam_r.get_x(),
+            stam_r.get_y(),
+            (half_gw * stam_frac).max(3.0),
+            7.0,
+        ),
+        Color::rgba(92, 236, 158, 248),
+        3.5,
+    );
+    ctx.fill_rounded_rect(grip_r, Color::rgba(22, 28, 42, 236), 3.5);
+    ctx.fill_rounded_rect(
+        Rect::new(
+            grip_r.get_x(),
+            grip_r.get_y(),
+            (half_gw * grip_frac).max(3.0),
+            7.0,
+        ),
+        if grip_frac < 0.35 {
+            Color::rgba(255, 96, 78, 250)
+        } else {
+            Color::rgba(116, 198, 255, 248)
+        },
+        3.5,
+    );
+    let can_surge: bool = flow.can_activate_surge();
+    let surge_base: &str = if is_mobile {
+        UI_BTN_SURGE_MOBILE_ZH
+    } else {
+        UI_BTN_SURGE_DESKTOP_ZH
+    };
+    let surge_lbl: String = if in_surge {
+        format!("冲刺中 {:.1}s", flow.get_surge_secs())
+    } else if flow.get_surge_cooldown() > 0.1 {
+        format!("冷却 {:.0}s", flow.get_surge_cooldown())
+    } else {
+        surge_base.to_string()
+    };
+    draw_button(
+        ctx,
+        lay.get_surge_btn(),
+        &surge_lbl,
+        if is_mobile { 12.0 } else { 12.8 },
+        point_in_rect(ptr, lay.get_surge_btn()),
+        can_surge || in_surge,
+        can_surge,
+    );
+    let can_cashout: bool = flow.get_pending_pot() > 0.01 && !flow.get_rollback_active();
     let cash_base: &str = if is_mobile {
         UI_BTN_CASHOUT_MOBILE_ZH
     } else {
@@ -2565,57 +3391,45 @@ fn draw_center_panel(
         ctx,
         lay.get_cashout_btn(),
         &cash_lbl,
-        if is_mobile { 13.2 } else { 13.8 },
+        if is_mobile { 12.2 } else { 13.0 },
         point_in_rect(ptr, lay.get_cashout_btn()),
         can_cashout,
         can_cashout,
     );
-    if is_mobile {
-        let mom_track: Rect = Rect::new(panel.get_x() + pad_x, panel.bottom() - 10.0, bar_w, 5.0);
-        ctx.fill_rounded_rect(mom_track, Color::rgba(24, 30, 44, 236), 2.5);
-        let mom_w: f32 = (mom_track.get_width() * flow.get_momentum().clamp(0.0, 1.0)).max(3.0);
-        ctx.fill_rounded_rect(
-            Rect::new(mom_track.get_x(), mom_track.get_y(), mom_w, 5.0),
-            if in_flow {
-                Color::rgba(255, 216, 82, 252)
-            } else {
-                Color::rgba(96, 196, 255, 245)
-            },
-            2.5,
-        );
-    } else {
-        let mom_y: f32 = panel.bottom() - 54.0;
+    if !is_mobile {
+        let mom_y: f32 = panel.bottom() - 52.0;
         let mom_lbl: String = format!(
-            "心流动量 {:.0}% · 连击 {}x · 节奏 {:.1} CPS · 登顶 {} 次",
+            "心流动量 {:.0}% · 连击 {}x · 完美步频 {}连 · 登顶 {} · 绝境稳石 {}",
             flow.get_momentum() * 100.0,
             flow.get_combo(),
-            flow.get_cps_ema(),
-            flow.get_total_summits()
+            flow.get_stride_streak(),
+            flow.get_total_summits(),
+            flow.get_total_near_miss_saves()
         );
         draw_fitted_text(
             ctx,
             Point::new(panel.get_x() + pad_x, mom_y),
             bar_w,
             &mom_lbl,
-            11.4,
-            Color::rgba(198, 218, 242, 242),
+            11.0,
+            Color::rgba(202, 222, 246, 245),
         );
-        let mom_track: Rect = Rect::new(panel.get_x() + pad_x, mom_y + 20.0, bar_w, 9.0);
-        ctx.fill_rounded_rect(mom_track, Color::rgba(24, 30, 44, 238), 4.5);
+        let mom_track: Rect = Rect::new(panel.get_x() + pad_x, mom_y + 19.0, bar_w, 8.0);
+        ctx.fill_rounded_rect(mom_track, Color::rgba(24, 30, 44, 238), 4.0);
         let mom_w: f32 = (mom_track.get_width() * flow.get_momentum().clamp(0.0, 1.0)).max(3.0);
         ctx.fill_rounded_rect(
-            Rect::new(mom_track.get_x(), mom_track.get_y(), mom_w, 9.0),
-            if in_flow {
+            Rect::new(mom_track.get_x(), mom_track.get_y(), mom_w, 8.0),
+            if in_surge || in_flow {
                 Color::rgba(255, 216, 82, 252)
             } else {
                 Color::rgba(96, 196, 255, 245)
             },
-            4.5,
+            4.0,
         );
     }
 }
 
-/// Renders the multi-band gradient Essence Index chart with `MAX`/`MIN` price callouts, average cost line, and pulsing live beacon.
+/// Renders the multi-band gradient Essence Index chart with HIGH/LOW callouts, entry cost lines, and live beacon.
 ///
 /// # Arguments
 ///
@@ -2635,7 +3449,7 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
     let ch_box: f32 = chart.get_height().round();
     let snapped: Rect = Rect::new(cx, cy, cw_box, ch_box);
     ctx.fill_rounded_rect(snapped, Color::rgba(6, 9, 16, 250), 10.0);
-    ctx.stroke_rect(snapped, 1.0, Color::rgba(132, 186, 248, 86));
+    ctx.stroke_rounded_rect(snapped, 1.0, Color::rgba(132, 186, 248, 86), 10.0);
     for g_idx in 1..4 {
         let gy: f32 = (cy + ch_box * (g_idx as f32 / 4.0)).round() + 0.5;
         ctx.draw_line(
@@ -2645,7 +3459,7 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
             Color::rgba(164, 206, 255, 26),
         );
     }
-    let hist: &Vec<f64> = market.get_history();
+    let hist: &VecDeque<f64> = market.get_history();
     if hist.len() < 2 {
         return;
     }
@@ -2690,17 +3504,16 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
         255,
     );
     let mut last_pt: Point = Point::new((cx + pad_x).round() + 0.5, base_y);
-    for idx in 1..hist.len() {
-        let x0: f32 =
-            (cx + pad_x + cw * ((idx - 1) as f32 / (hist.len() - 1) as f32)).round() + 0.5;
-        let x1: f32 = (cx + pad_x + cw * (idx as f32 / (hist.len() - 1) as f32)).round() + 0.5;
+    let hist_len: usize = hist.len();
+    for idx in 1..hist_len {
+        let prev_v: f64 = hist[idx - 1];
+        let curr_v: f64 = hist[idx];
+        let x0: f32 = (cx + pad_x + cw * ((idx - 1) as f32 / (hist_len - 1) as f32)).round() + 0.5;
+        let x1: f32 = (cx + pad_x + cw * (idx as f32 / (hist_len - 1) as f32)).round() + 0.5;
         let y0: f32 =
-            (cy + pad_y + ch * (1.0 - ((hist[idx - 1] - lo) / span).clamp(0.0, 1.0) as f32))
-                .round()
-                + 0.5;
-        let y1: f32 = (cy + pad_y + ch * (1.0 - ((hist[idx] - lo) / span).clamp(0.0, 1.0) as f32))
-            .round()
-            + 0.5;
+            (cy + pad_y + ch * (1.0 - ((prev_v - lo) / span).clamp(0.0, 1.0) as f32)).round() + 0.5;
+        let y1: f32 =
+            (cy + pad_y + ch * (1.0 - ((curr_v - lo) / span).clamp(0.0, 1.0) as f32)).round() + 0.5;
         let mid_y0: f32 = ((y0 + base_y) * 0.5).round();
         let mid_y1: f32 = ((y1 + base_y) * 0.5).round();
         ctx.fill_triangle(
@@ -2743,8 +3556,18 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
         ctx.draw_line(
             Point::new(cx + pad_x, avg_y),
             Point::new(cx + pad_x + cw, avg_y),
-            1.0,
+            1.1,
             Color::rgba(255, 224, 108, 220),
+        );
+    }
+    if port.get_short_stake() > 1e-4 {
+        let sh_t: f32 = ((port.get_short_entry_price() - lo) / span).clamp(0.0, 1.0) as f32;
+        let sh_y: f32 = (cy + pad_y + ch * (1.0 - sh_t)).round() + 0.5;
+        ctx.draw_line(
+            Point::new(cx + pad_x, sh_y),
+            Point::new(cx + pad_x + cw, sh_y),
+            1.1,
+            Color::rgba(212, 132, 255, 220),
         );
     }
     ctx.draw_text(
@@ -2774,51 +3597,65 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
     ctx.fill_circle(last_pt, 1.8, Color::rgba(255, 255, 250, 255));
 }
 
-/// Collects active temporary philosophical buff descriptions for display.
+/// Collects active temporary philosophical buff descriptions and active relic synergies for display.
 ///
 /// # Arguments
 ///
 /// - `&PrestigeState` - Live philosophy and prestige state.
+/// - `u16` - Owned mythic relic bitmask.
 ///
 /// # Returns
 ///
-/// - `Vec<String>` - Active buff strings with remaining durations.
-fn active_buff_lines(pres: &PrestigeState) -> Vec<String> {
-    let mut buffs: Vec<String> = Vec::new();
+/// - `Vec<String>` - Active synergy and buff badge strings.
+fn active_buff_lines(pres: &PrestigeState, relic_mask: u16) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for syn_kind in SynergyKind::active_for(pres.get_school(), relic_mask) {
+        lines.push(format!(
+            "★ 羁绊 · {} ({})",
+            syn_kind.name_zh(),
+            syn_kind.desc_zh()
+        ));
+    }
     if pres.get_buff_flow_secs() > 0.1 {
-        buffs.push(format!("黄金心流态 {:.0}s", pres.get_buff_flow_secs()));
+        lines.push(format!("黄金心流态 {:.0}s", pres.get_buff_flow_secs()));
     }
     if pres.get_buff_frenzy_secs() > 0.1 {
-        buffs.push(format!(
+        lines.push(format!(
             "伊壁鸠鲁 3x 狂潮 {:.0}s",
             pres.get_buff_frenzy_secs()
         ));
     }
     if pres.get_buff_zen_secs() > 0.1 {
-        buffs.push(format!(
+        lines.push(format!(
             "无为逍遥 3.5x 被动 {:.0}s",
             pres.get_buff_zen_secs()
         ));
     }
     if pres.get_buff_active_secs() > 0.1 {
-        buffs.push(format!(
+        lines.push(format!(
             "有为精进 2.5x 点击 {:.0}s",
             pres.get_buff_active_secs()
         ));
     }
     if pres.get_buff_market_lock_secs() > 0.1 {
-        buffs.push(format!(
-            "斯多葛护盾 {:.0}s",
+        lines.push(format!(
+            "斯多葛市场护盾 {:.0}s",
             pres.get_buff_market_lock_secs()
         ));
     }
     if pres.get_buff_chaos_secs() > 0.1 {
-        buffs.push(format!("混沌翻倍波动 {:.0}s", pres.get_buff_chaos_secs()));
+        lines.push(format!("混沌波动翻倍 {:.0}s", pres.get_buff_chaos_secs()));
     }
-    buffs
+    if pres.get_buff_grip_shield_secs() > 0.1 {
+        lines.push(format!(
+            "崩崖无滑护盾 {:.0}s",
+            pres.get_buff_grip_shield_secs()
+        ));
+    }
+    lines
 }
 
-/// Renders the desktop right panel with Essence Index chart, arbitrage trading buttons, and philosophical buffs.
+/// Renders the desktop right market panel with live Essence Index chart, Long/Sell/Short Hedge deck, active synergies, and Relic Forge CTA.
 ///
 /// # Arguments
 ///
@@ -2837,74 +3674,91 @@ fn draw_right_panel(
     let port: &Portfolio = view.get_portfolio();
     let phase: MarketPhase = market.get_phase();
     let phase_col: Color = phase.color();
-    draw_glass_panel(ctx, panel, phase_col, phase == MarketPhase::Bubble);
+    draw_glass_panel(ctx, panel, phase_col, false);
     draw_fitted_text(
         ctx,
         Point::new(panel.get_x() + 14.0, panel.get_y() + 13.0),
-        panel.get_width() - 96.0,
+        panel.get_width() - 28.0,
         UI_RIGHT_HEADER_ZH,
-        13.2,
-        Color::rgba(154, 222, 255, 252),
+        13.0,
+        Color::rgba(168, 218, 255, 252),
     );
-    let phase_pill: Rect = Rect::new(panel.right() - 78.0, panel.get_y() + 10.0, 64.0, 24.0);
-    ctx.fill_rounded_rect(phase_pill, Color::rgba(22, 28, 42, 238), 12.0);
-    ctx.stroke_rect(phase_pill, 1.4, phase_col);
-    draw_centered_text(ctx, phase_pill, phase.name_zh(), 11.5, phase_col);
-    let price_line: String = format!("当前指数 {:.1}", market.get_price());
+    let price_line: String = format!(
+        "存在指数 {:.1}  [{}]  波动 {:.1}%",
+        market.get_price(),
+        phase.name_zh(),
+        market.get_volatility_index() * 100.0
+    );
     draw_fitted_text(
         ctx,
         Point::new(panel.get_x() + 14.0, panel.get_y() + 42.0),
         panel.get_width() - 28.0,
         &price_line,
-        20.0,
+        15.0,
         phase_col,
     );
-    let chart_h: f32 = (lay.get_buy_shard_btn().get_y() - (panel.get_y() + 74.0) - 58.0).max(96.0);
-    let chart: Rect = Rect::new(
-        panel.get_x() + 14.0,
-        panel.get_y() + 74.0,
-        panel.get_width() - 28.0,
-        chart_h,
-    );
-    draw_market_chart(ctx, chart, view);
     let shards: f64 = port.get_shards();
-    let pnl_pct: f64 = if shards > 1e-4 && port.get_shard_avg_cost() > 1.0 {
+    let long_pnl_pct: f64 = if shards > 1e-4 && port.get_shard_avg_cost() > 1.0 {
         ((market.get_price() - port.get_shard_avg_cost()) / port.get_shard_avg_cost()) * 100.0
     } else {
         0.0
     };
-    let pos_line: String = format!("持仓筹码 {:.2} · 浮盈 {:+.1}%", shards, pnl_pct);
+    let short_stake: f64 = port.get_short_stake();
+    let short_pnl: f64 = port.short_unrealized_pnl(market.get_price());
+    let pos_line: String = if short_stake > 1e-4 {
+        format!(
+            "多头 {:.2} ({:+.1}%) · 空单 {} ({:+.0})",
+            shards,
+            long_pnl_pct,
+            format_num(short_stake),
+            short_pnl
+        )
+    } else {
+        format!(
+            "持仓 {:.2} 金碎片 · 均价 {:.1} ({:+.1}%)",
+            shards,
+            port.get_shard_avg_cost(),
+            long_pnl_pct
+        )
+    };
     draw_fitted_text(
         ctx,
-        Point::new(panel.get_x() + 14.0, chart.bottom() + 8.0),
+        Point::new(panel.get_x() + 14.0, panel.get_y() + 68.0),
         panel.get_width() - 28.0,
         &pos_line,
-        12.2,
-        if pnl_pct >= 0.0 {
-            Color::rgba(116, 244, 172, 250)
-        } else {
-            Color::rgba(252, 120, 120, 250)
-        },
+        11.2,
+        Color::rgba(206, 224, 244, 242),
     );
     let arb_line: String = format!(
-        "累计套利净利润 {}",
-        format_num(port.get_total_arbitrage_profit())
+        "累计套利 {} · 单笔最佳 {}",
+        format_num(port.get_total_arbitrage_profit()),
+        format_num(port.get_best_single_trade())
     );
     draw_fitted_text(
         ctx,
-        Point::new(panel.get_x() + 14.0, chart.bottom() + 30.0),
+        Point::new(panel.get_x() + 14.0, panel.get_y() + 89.0),
         panel.get_width() - 28.0,
         &arb_line,
-        11.2,
-        Color::rgba(186, 206, 230, 232),
+        10.8,
+        Color::rgba(154, 192, 224, 225),
     );
+    let chart_top: f32 = panel.get_y() + 112.0;
+    let chart_h: f32 = (lay.get_buy_shard_btn().get_y() - chart_top - 10.0).max(80.0);
+    let chart: Rect = Rect::new(
+        panel.get_x() + 14.0,
+        chart_top,
+        panel.get_width() - 28.0,
+        chart_h,
+    );
+    draw_market_chart(ctx, chart, view);
     let can_buy: bool = port.get_essence() >= 20.0;
     let can_sell: bool = shards > 1e-4;
+    let can_short: bool = short_stake > 1e-4 || port.get_essence() >= 45.0;
     draw_button(
         ctx,
         lay.get_buy_shard_btn(),
         UI_BTN_BUY_SHARD_DESKTOP_ZH,
-        12.2,
+        11.6,
         point_in_rect(ptr, lay.get_buy_shard_btn()),
         false,
         can_buy,
@@ -2913,55 +3767,81 @@ fn draw_right_panel(
         ctx,
         lay.get_sell_shard_btn(),
         UI_BTN_SELL_SHARD_DESKTOP_ZH,
-        12.2,
+        11.6,
         point_in_rect(ptr, lay.get_sell_shard_btn()),
-        can_sell && pnl_pct > 0.0,
+        can_sell && long_pnl_pct > 0.0,
         can_sell,
     );
-    let buff_y: f32 = lay.get_buy_shard_btn().bottom() + 16.0;
-    if buff_y + 36.0 < panel.bottom() {
+    draw_button(
+        ctx,
+        lay.get_short_hedge_btn(),
+        if short_stake > 1e-4 {
+            UI_BTN_SHORT_CLOSE_DESKTOP_ZH
+        } else {
+            UI_BTN_SHORT_OPEN_DESKTOP_ZH
+        },
+        11.6,
+        point_in_rect(ptr, lay.get_short_hedge_btn()),
+        short_stake > 1e-4 && short_pnl > 0.0,
+        can_short,
+    );
+    let buff_y: f32 = lay.get_buy_shard_btn().bottom() + 14.0;
+    let max_buff_bottom: f32 = lay.get_open_forge_btn().get_y() - 10.0;
+    if buff_y + 34.0 < max_buff_bottom {
         draw_fitted_text(
             ctx,
             Point::new(panel.get_x() + 14.0, buff_y),
             panel.get_width() - 28.0,
             UI_BUFF_HEADER_ZH,
-            12.8,
+            12.4,
             Color::rgba(255, 228, 136, 248),
         );
-        let buffs: Vec<String> = active_buff_lines(view.get_prestige());
+        let buffs: Vec<String> = active_buff_lines(view.get_prestige(), port.get_relic_mask());
         if buffs.is_empty() {
             draw_fitted_text(
                 ctx,
-                Point::new(panel.get_x() + 14.0, buff_y + 24.0),
+                Point::new(panel.get_x() + 14.0, buff_y + 22.0),
                 panel.get_width() - 28.0,
                 UI_NO_BUFF_ZH,
-                11.2,
-                Color::rgba(154, 174, 198, 215),
+                10.8,
+                Color::rgba(154, 174, 198, 220),
             );
         } else {
             for (idx, line) in buffs.iter().enumerate() {
-                let row_y: f32 = buff_y + 22.0 + idx as f32 * 28.0;
-                if row_y + 24.0 > panel.bottom() - 6.0 {
+                let row_y: f32 = buff_y + 21.0 + idx as f32 * 26.0;
+                if row_y + 22.0 > max_buff_bottom {
                     break;
                 }
                 let br: Rect =
-                    Rect::new(panel.get_x() + 14.0, row_y, panel.get_width() - 28.0, 24.0);
-                ctx.fill_rounded_rect(br, Color::rgba(30, 42, 62, 232), 7.0);
-                ctx.stroke_rect(br, 1.1, Color::rgba(255, 218, 98, 165));
+                    Rect::new(panel.get_x() + 14.0, row_y, panel.get_width() - 28.0, 22.0);
+                ctx.fill_rounded_rect(br, Color::rgba(28, 40, 60, 232), 7.0);
+                ctx.stroke_rounded_rect(br, 1.0, Color::rgba(255, 218, 98, 165), 7.0);
                 draw_fitted_text(
                     ctx,
-                    Point::new(br.get_x() + 10.0, br.get_y() + 4.0),
-                    br.get_width() - 20.0,
+                    Point::new(br.get_x() + 8.0, br.get_y() + 4.0),
+                    br.get_width() - 16.0,
                     line,
-                    11.2,
+                    10.6,
                     Color::rgba(255, 240, 182, 252),
                 );
             }
         }
     }
+    draw_icon_button(
+        ctx,
+        lay.get_open_forge_btn(),
+        Some(view.get_icons().icon(IconKind::Codex)),
+        UI_BTN_OPEN_FORGE_ZH,
+        12.2,
+        (
+            point_in_rect(ptr, lay.get_open_forge_btn()),
+            view.get_prestige().get_insight() >= 2 && port.owned_relic_count() < 6,
+            true,
+        ),
+    );
 }
 
-/// Renders the active mobile drawer (`Assets`, `Market`, or `Philosophy`) for `MobilePortrait` and `MobileLandscape`.
+/// Renders the active mobile drawer (`Assets`, `Market`, or `Philosophy`) for mobile portrait and landscape layouts.
 ///
 /// # Arguments
 ///
@@ -2993,7 +3873,7 @@ fn draw_mobile_drawer(
                 Point::new(drawer.get_x() + 12.0, drawer.get_y() + 10.0),
                 drawer.get_width() - 24.0,
                 UI_LEFT_HEADER_ZH,
-                12.2,
+                12.0,
                 Color::rgba(255, 228, 134, 252),
             );
             let assets: [AssetKind; 4] = AssetKind::all();
@@ -3011,23 +3891,25 @@ fn draw_mobile_drawer(
             } else {
                 0.0
             };
+            let short_stake: f64 = port.get_short_stake();
+            let short_pnl: f64 = port.short_unrealized_pnl(market.get_price());
             let hdr: String = format!(
-                "指数 {:.1} ({}) · 筹码 {:.2} ({:+.1}%)",
+                "指数 {:.1} ({}) · 多 {:.1} · 空 {}",
                 market.get_price(),
                 phase.name_zh(),
                 shards,
-                pnl_pct
+                format_num(short_stake)
             );
             draw_fitted_text(
                 ctx,
                 Point::new(drawer.get_x() + 12.0, drawer.get_y() + 9.0),
                 drawer.get_width() - 24.0,
                 &hdr,
-                12.4,
+                12.0,
                 phase_col,
             );
-            let chart_top: f32 = drawer.get_y() + 32.0;
-            let chart_h: f32 = (lay.get_buy_shard_btn().get_y() - chart_top - 8.0).max(48.0);
+            let chart_top: f32 = drawer.get_y() + 31.0;
+            let chart_h: f32 = (lay.get_buy_shard_btn().get_y() - chart_top - 8.0).max(46.0);
             let chart: Rect = Rect::new(
                 drawer.get_x() + 10.0,
                 chart_top,
@@ -3037,11 +3919,12 @@ fn draw_mobile_drawer(
             draw_market_chart(ctx, chart, view);
             let can_buy: bool = port.get_essence() >= 20.0;
             let can_sell: bool = shards > 1e-4;
+            let can_short: bool = short_stake > 1e-4 || port.get_essence() >= 45.0;
             draw_button(
                 ctx,
                 lay.get_buy_shard_btn(),
                 UI_BTN_BUY_SHARD_MOBILE_ZH,
-                12.8,
+                11.6,
                 point_in_rect(ptr, lay.get_buy_shard_btn()),
                 false,
                 can_buy,
@@ -3050,10 +3933,23 @@ fn draw_mobile_drawer(
                 ctx,
                 lay.get_sell_shard_btn(),
                 UI_BTN_SELL_SHARD_MOBILE_ZH,
-                12.8,
+                11.6,
                 point_in_rect(ptr, lay.get_sell_shard_btn()),
                 can_sell && pnl_pct > 0.0,
                 can_sell,
+            );
+            draw_button(
+                ctx,
+                lay.get_short_hedge_btn(),
+                if short_stake > 1e-4 {
+                    UI_BTN_SHORT_CLOSE_MOBILE_ZH
+                } else {
+                    UI_BTN_SHORT_OPEN_MOBILE_ZH
+                },
+                11.6,
+                point_in_rect(ptr, lay.get_short_hedge_btn()),
+                short_stake > 1e-4 && short_pnl > 0.0,
+                can_short,
             );
         }
         MobileTab::Philosophy => {
@@ -3062,44 +3958,53 @@ fn draw_mobile_drawer(
                 Point::new(drawer.get_x() + 12.0, drawer.get_y() + 10.0),
                 drawer.get_width() - 24.0,
                 UI_SCHOOL_HEADER_ZH,
-                12.2,
+                12.0,
                 Color::rgba(168, 218, 255, 252),
             );
-            let schools: [School; 4] = School::all();
+            let schools: [School; 5] = School::all();
             for (idx, rect) in lay.get_school_btns().iter().enumerate() {
                 draw_school_card(ctx, *rect, schools[idx], ptr, view);
             }
-            let desc_y: f32 = lay.get_school_btns()[3].bottom() + 5.0;
-            if desc_y + 14.0 < lay.get_ascend_btn().get_y() {
+            let desc_y: f32 = lay.get_school_btns()[4].bottom() + 4.0;
+            if desc_y + 13.0 < lay.get_ascend_btn().get_y() {
                 draw_fitted_text(
                     ctx,
                     Point::new(drawer.get_x() + 12.0, desc_y),
                     drawer.get_width() - 24.0,
                     active_school.desc_zh(),
-                    10.8,
+                    10.4,
                     active_school.color(),
                 );
             }
             let pending: u64 = view.get_prestige().pending_insight(port.get_run_essence());
             let ascend_lbl: String = if pending > 0 {
-                format!("永恒轮回 · 飞升 +{} 顿悟", pending)
+                format!("轮回 +{} 顿悟", pending)
             } else {
-                format!("永恒轮回 (需产出 {})", format_num(ASCEND_THRESHOLD))
+                format!("轮回需 {}", format_num(ASCEND_THRESHOLD))
             };
             draw_button(
                 ctx,
                 lay.get_ascend_btn(),
                 &ascend_lbl,
-                12.5,
+                11.6,
                 point_in_rect(ptr, lay.get_ascend_btn()),
                 pending > 0,
                 pending > 0,
+            );
+            draw_button(
+                ctx,
+                lay.get_open_forge_btn(),
+                UI_BTN_CODEX_MOBILE_ZH,
+                11.6,
+                point_in_rect(ptr, lay.get_open_forge_btn()),
+                false,
+                true,
             );
         }
     }
 }
 
-/// Renders the segmented three-tab dock (`要素飞轮`, `行情套利`, `哲学轮回`) on mobile portrait and landscape layouts.
+/// Renders the segmented three-tab dock on mobile portrait and landscape layouts.
 ///
 /// # Arguments
 ///
@@ -3129,61 +4034,67 @@ fn draw_mobile_tab_dock(
             *rect,
             Some(view.get_icons().icon(tab.icon())),
             tab.label_zh(),
-            11.8,
+            11.4,
             (hovered, selected, true),
         );
     }
 }
 
-/// Renders the safe-area-bounded philosophical dilemma modal with horizontally or vertically arranged choices.
+/// Renders the safe-area-bounded philosophical dilemma and mountain encounter modal.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Size` - Viewport dimensions for full-screen dim scrim.
 /// - `Point` - Current pointer position.
 /// - `&UiLayout` - Precomputed safe-area HUD geometry.
 /// - `DilemmaKind` - Active dilemma variant.
 /// - `f32` - Elapsed animation clock in seconds.
 fn draw_dilemma_modal(
     ctx: &mut GameRenderContext<'_>,
+    vp: Size,
     ptr: Point,
     lay: &UiLayout,
     dilemma: DilemmaKind,
     anim_time: f32,
 ) {
+    ctx.fill_rect(
+        Rect::new(0.0, 0.0, vp.get_width(), vp.get_height()),
+        Color::rgba(4, 6, 12, 178),
+    );
     let card: Rect = lay.get_dilemma_card();
     let is_mobile: bool = lay.get_mode() != LayoutMode::Desktop;
     let (title, desc, opt_a, opt_b): (&str, &str, &str, &str) = dilemma.copy_zh();
     let clean_title: String = clean_mobile_label(title, is_mobile);
     let clean_a: String = clean_mobile_label(opt_a, is_mobile);
     let clean_b: String = clean_mobile_label(opt_b, is_mobile);
-    let halo_a: u8 = (40.0 + (anim_time * 3.8).sin().abs() * 44.0) as u8;
+    let halo_a: u8 = (46.0 + (anim_time * 3.8).sin().abs() * 44.0) as u8;
     ctx.fill_rounded_rect(
         Rect::new(
-            card.get_x() - 5.0,
-            card.get_y() - 5.0,
-            card.get_width() + 10.0,
-            card.get_height() + 10.0,
+            card.get_x() - 6.0,
+            card.get_y() - 6.0,
+            card.get_width() + 12.0,
+            card.get_height() + 12.0,
         ),
         Color::rgba(255, 206, 76, halo_a),
         18.0,
     );
-    draw_glass_panel(ctx, card, Color::rgba(255, 216, 92, 255), true);
+    draw_monumental_panel(ctx, card, Color::rgba(255, 216, 92, 255), true, 250);
     draw_fitted_text(
         ctx,
-        Point::new(card.get_x() + 14.0, card.get_y() + 12.0),
-        card.get_width() - 28.0,
+        Point::new(card.get_x() + 16.0, card.get_y() + 14.0),
+        card.get_width() - 32.0,
         &clean_title,
-        if is_mobile { 14.2 } else { 15.8 },
-        Color::rgba(255, 232, 140, 255),
+        if is_mobile { 14.0 } else { 16.0 },
+        Color::rgba(255, 236, 148, 255),
     );
     draw_fitted_text(
         ctx,
-        Point::new(card.get_x() + 14.0, card.get_y() + 38.0),
-        card.get_width() - 28.0,
+        Point::new(card.get_x() + 16.0, card.get_y() + 42.0),
+        card.get_width() - 32.0,
         desc,
-        if is_mobile { 11.4 } else { 12.4 },
-        Color::rgba(224, 236, 250, 248),
+        if is_mobile { 11.2 } else { 12.6 },
+        Color::rgba(232, 242, 254, 252),
     );
     let btn_a: Rect = lay.get_dilemma_a_btn();
     let btn_b: Rect = lay.get_dilemma_b_btn();
@@ -3191,20 +4102,21 @@ fn draw_dilemma_modal(
         ctx,
         btn_a,
         &clean_a,
-        11.8,
+        11.0,
         point_in_rect(ptr, btn_a),
-        point_in_rect(ptr, btn_a) || is_mobile,
+        true,
         true,
     );
     draw_button(
         ctx,
         btn_b,
         &clean_b,
-        11.8,
+        11.0,
         point_in_rect(ptr, btn_b),
         point_in_rect(ptr, btn_b),
         true,
     );
+    ctx.stroke_rounded_rect(btn_b, 1.5, Color::rgba(136, 214, 255, 215), 11.0);
 }
 
 /// Renders the safe-area-bounded glassmorphic pause overlay.
@@ -3225,49 +4137,585 @@ fn draw_pause_overlay(
     is_mobile: bool,
     ptr: Point,
 ) {
-    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, vp_h), Color::rgba(4, 6, 12, 182));
-    let (card, b0, b1, b2): (Rect, Rect, Rect, Rect) = pause_modal_rects(safe);
+    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, vp_h), Color::rgba(4, 6, 12, 188));
+    let (card, btns): (Rect, [Rect; 6]) = pause_modal_rects(safe);
     draw_glass_panel(ctx, card, Color::rgba(255, 214, 96, 255), true);
     draw_centered_text(
         ctx,
-        Rect::new(card.get_x(), card.get_y() + 18.0, card.get_width(), 34.0),
+        Rect::new(card.get_x(), card.get_y() + 14.0, card.get_width(), 34.0),
         UI_PAUSE_TITLE_ZH,
-        21.0,
+        19.5,
         Color::rgba(255, 234, 154, 255),
     );
-    draw_button(
-        ctx,
-        b0,
+    let labels: [&str; 6] = [
         if is_mobile {
             UI_BTN_RESUME_MOBILE_ZH
         } else {
             UI_BTN_RESUME_DESKTOP_ZH
         },
-        14.0,
-        point_in_rect(ptr, b0),
-        true,
-        true,
-    );
-    draw_button(
-        ctx,
-        b1,
+        UI_BTN_SAVE_NOW_ZH,
+        if is_mobile {
+            UI_BTN_CODEX_MOBILE_ZH
+        } else {
+            UI_BTN_CODEX_DESKTOP_ZH
+        },
+        if is_mobile {
+            UI_BTN_SETTINGS_MOBILE_ZH
+        } else {
+            UI_BTN_SETTINGS_DESKTOP_ZH
+        },
         if is_mobile {
             UI_BTN_HELP_MOBILE_ZH
         } else {
             UI_BTN_HELP_DESKTOP_ZH
         },
-        13.2,
-        point_in_rect(ptr, b1),
-        false,
-        true,
+        UI_BTN_TITLE_ZH,
+    ];
+    for (idx, rect) in btns.iter().enumerate() {
+        draw_button(
+            ctx,
+            *rect,
+            labels[idx],
+            13.2,
+            point_in_rect(ptr, *rect),
+            idx == 0,
+            true,
+        );
+    }
+}
+
+/// Renders the Ascension Codex, Relic Forge, Achievements, Quotes, and Run History modal.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `f32` - Viewport width in logical pixels.
+/// - `f32` - Viewport height in logical pixels.
+/// - `Rect` - Safe-area content rectangle.
+/// - `Point` - Current pointer position.
+/// - `&HudView<'_>` - Live game state snapshot.
+fn draw_codex_overlay(
+    ctx: &mut GameRenderContext<'_>,
+    vp_w: f32,
+    vp_h: f32,
+    safe: Rect,
+    ptr: Point,
+    view: &HudView<'_>,
+) {
+    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, vp_h), Color::rgba(4, 6, 12, 198));
+    let (card, tabs, relic_rects, back): (Rect, [Rect; 4], [Rect; 6], Rect) =
+        codex_modal_rects(safe);
+    draw_glass_panel(ctx, card, Color::rgba(255, 214, 96, 255), true);
+    let hdr_str: String = format!(
+        "{}  ·  当前可用顿悟 {}",
+        UI_CODEX_TITLE_ZH,
+        view.get_prestige().get_insight()
     );
+    draw_centered_text(
+        ctx,
+        Rect::new(card.get_x(), card.get_y() + 12.0, card.get_width(), 28.0),
+        &hdr_str,
+        17.5,
+        Color::rgba(255, 236, 158, 255),
+    );
+    let active_tab: CodexTab = view.get_codex_tab();
+    let all_tabs: [CodexTab; 4] = CodexTab::all();
+    for (idx, rect) in tabs.iter().enumerate() {
+        let tab: CodexTab = all_tabs[idx];
+        draw_button(
+            ctx,
+            *rect,
+            tab.label_zh(),
+            12.0,
+            point_in_rect(ptr, *rect),
+            tab == active_tab,
+            true,
+        );
+    }
+    let body_x: f32 = card.get_x() + 16.0;
+    let body_w: f32 = card.get_width() - 32.0;
+    let body_y: f32 = tabs[0].bottom() + 10.0;
+    let body_bottom: f32 = back.get_y() - 10.0;
+    let port: &Portfolio = view.get_portfolio();
+    let pres: &PrestigeState = view.get_prestige();
+    let flow: &FlowEngine = view.get_flow();
+    match active_tab {
+        CodexTab::Relics => {
+            let all_relics: [RelicKind; 6] = RelicKind::all();
+            let relic_icons: [IconKind; 6] = [
+                IconKind::Stoicism,
+                IconKind::Hedonism,
+                IconKind::Credit,
+                IconKind::Absurdism,
+                IconKind::Nihilism,
+                IconKind::Codex,
+            ];
+            for (idx, rect) in relic_rects.iter().enumerate() {
+                let relic: RelicKind = all_relics[idx];
+                let owned: bool = port.has_relic(relic);
+                let can_buy: bool = !owned && pres.get_insight() >= relic.insight_cost();
+                let hov: bool = point_in_rect(ptr, *rect);
+                let col: Color = relic.color();
+                ctx.fill_rounded_rect(
+                    *rect,
+                    if owned {
+                        Color::rgba(32, 46, 64, 246)
+                    } else if can_buy && hov {
+                        Color::rgba(46, 54, 72, 248)
+                    } else {
+                        Color::rgba(16, 21, 33, 236)
+                    },
+                    10.0,
+                );
+                ctx.stroke_rounded_rect(
+                    *rect,
+                    if owned || can_buy { 1.6 } else { 1.0 },
+                    if owned {
+                        col
+                    } else if can_buy {
+                        Color::rgba(255, 224, 108, 225)
+                    } else {
+                        Color::rgba(130, 152, 184, 64)
+                    },
+                    10.0,
+                );
+                let med_sz: f32 = 34.0;
+                let med_cx: f32 = rect.get_x() + 10.0 + med_sz * 0.5;
+                let med_cy: f32 = rect.get_y() + 10.0 + med_sz * 0.5;
+                ctx.fill_circle(
+                    Point::new(med_cx, med_cy),
+                    med_sz * 0.56,
+                    Color::rgba(
+                        col.get_red(),
+                        col.get_green(),
+                        col.get_blue(),
+                        if owned { 74 } else { 30 },
+                    ),
+                );
+                ctx.draw_image(
+                    Rect::new(rect.get_x() + 10.0, rect.get_y() + 10.0, med_sz, med_sz),
+                    view.get_icons().icon(relic_icons[idx]),
+                );
+                let badge: String = if owned {
+                    UI_RELIC_OWNED_ZH.to_string()
+                } else if can_buy {
+                    format!("点击锻造 · 消耗 {} 顿悟", relic.insight_cost())
+                } else {
+                    format!("锻造需 {} 顿悟", relic.insight_cost())
+                };
+                draw_fitted_text(
+                    ctx,
+                    Point::new(rect.get_x() + 52.0, rect.get_y() + 10.0),
+                    rect.get_width() - 62.0,
+                    relic.name_zh(),
+                    13.6,
+                    col,
+                );
+                draw_fitted_text(
+                    ctx,
+                    Point::new(rect.get_x() + 52.0, rect.get_y() + 30.0),
+                    rect.get_width() - 62.0,
+                    relic.desc_zh(),
+                    10.4,
+                    Color::rgba(226, 238, 250, 245),
+                );
+                if rect.get_height() >= 86.0 {
+                    draw_fitted_text(
+                        ctx,
+                        Point::new(rect.get_x() + 12.0, rect.get_y() + 54.0),
+                        rect.get_width() - 24.0,
+                        UI_RELIC_SYNERGY_HINTS_ZH[idx],
+                        10.0,
+                        Color::rgba(255, 224, 132, 230),
+                    );
+                }
+                let cta_r: Rect = Rect::new(
+                    rect.get_x() + 10.0,
+                    rect.bottom() - 32.0,
+                    rect.get_width() - 20.0,
+                    24.0,
+                );
+                if can_buy {
+                    draw_button(ctx, cta_r, &badge, 10.8, hov, true, true);
+                } else {
+                    ctx.fill_rounded_rect(
+                        cta_r,
+                        if owned {
+                            Color::rgba(24, 62, 48, 224)
+                        } else {
+                            Color::rgba(22, 28, 42, 210)
+                        },
+                        7.0,
+                    );
+                    ctx.stroke_rounded_rect(
+                        cta_r,
+                        1.0,
+                        if owned {
+                            Color::rgba(116, 244, 174, 175)
+                        } else {
+                            Color::rgba(130, 152, 184, 72)
+                        },
+                        7.0,
+                    );
+                    draw_centered_text(
+                        ctx,
+                        cta_r,
+                        &badge,
+                        10.8,
+                        if owned {
+                            Color::rgba(128, 248, 182, 252)
+                        } else {
+                            Color::rgba(156, 172, 196, 212)
+                        },
+                    );
+                }
+            }
+            let active_syns: Vec<SynergyKind> =
+                SynergyKind::active_for(pres.get_school(), port.get_relic_mask());
+            let syn_summary: String = if active_syns.is_empty() {
+                UI_SYN_EMPTY_ZH.to_string()
+            } else {
+                let names: Vec<&str> = active_syns
+                    .iter()
+                    .map(|s: &SynergyKind| s.name_zh())
+                    .collect();
+                format!(
+                    "★ 当前已激活 {} 项羁绊：{}",
+                    active_syns.len(),
+                    names.join(" · ")
+                )
+            };
+            draw_fitted_text(
+                ctx,
+                Point::new(body_x, body_bottom - 24.0),
+                body_w,
+                &syn_summary,
+                11.8,
+                Color::rgba(255, 232, 134, 250),
+            );
+        }
+        CodexTab::Achievements => {
+            let mask: u32 = pres.get_achievement_mask();
+            let count: u32 = AchievementId::count_unlocked(mask);
+            let sum_lbl: String =
+                format!("已解锁成就 {}/12  ·  永久全局加成 +{}%", count, count * 3);
+            draw_fitted_text(
+                ctx,
+                Point::new(body_x, body_y),
+                body_w,
+                &sum_lbl,
+                12.2,
+                Color::rgba(255, 228, 132, 250),
+            );
+            let cols: usize = if card.get_width() < 540.0 { 2 } else { 3 };
+            let rows: usize = 12 / cols;
+            let gap: f32 = 7.0;
+            let cw: f32 = (body_w - gap * (cols - 1) as f32) / cols as f32;
+            let ch: f32 = ((body_bottom - body_y - 26.0) - gap * (rows - 1) as f32) / rows as f32;
+            for (idx, ach) in AchievementId::all().iter().enumerate() {
+                let col: usize = idx % cols;
+                let row: usize = idx / cols;
+                let r: Rect = Rect::new(
+                    body_x + col as f32 * (cw + gap),
+                    body_y + 24.0 + row as f32 * (ch + gap),
+                    cw,
+                    ch,
+                );
+                let ok: bool = AchievementId::is_unlocked(mask, *ach);
+                ctx.fill_rounded_rect(
+                    r,
+                    if ok {
+                        Color::rgba(32, 46, 62, 244)
+                    } else {
+                        Color::rgba(15, 20, 30, 224)
+                    },
+                    8.0,
+                );
+                ctx.stroke_rounded_rect(
+                    r,
+                    1.1,
+                    if ok {
+                        Color::rgba(255, 216, 92, 215)
+                    } else {
+                        Color::rgba(128, 146, 174, 54)
+                    },
+                    8.0,
+                );
+                let prefix: &str = if ok { "★ " } else { "○ " };
+                let t_str: String = format!("{prefix}{}", ach.title_zh());
+                draw_fitted_text(
+                    ctx,
+                    Point::new(r.get_x() + 8.0, r.get_y() + 6.0),
+                    r.get_width() - 16.0,
+                    &t_str,
+                    11.8,
+                    if ok {
+                        Color::rgba(255, 236, 148, 255)
+                    } else {
+                        Color::rgba(156, 172, 196, 210)
+                    },
+                );
+                draw_fitted_text(
+                    ctx,
+                    Point::new(r.get_x() + 8.0, r.get_y() + 24.0),
+                    r.get_width() - 16.0,
+                    ach.desc_zh(),
+                    10.0,
+                    Color::rgba(196, 212, 234, 228),
+                );
+            }
+        }
+        CodexTab::Quotes => {
+            let mask: u16 = pres.get_codex_mask();
+            let row_h: f32 =
+                ((body_bottom - body_y) / CodexCatalog::count() as f32).clamp(32.0, 48.0);
+            for idx in 0..CodexCatalog::count() {
+                let ry: f32 = body_y + idx as f32 * row_h;
+                if ry + 28.0 > body_bottom {
+                    break;
+                }
+                let unlocked: bool = (mask & (1_u16 << idx)) != 0;
+                let r: Rect = Rect::new(body_x, ry, body_w, row_h - 4.0);
+                ctx.fill_rounded_rect(r, Color::rgba(18, 24, 38, 232), 7.0);
+                ctx.stroke_rounded_rect(
+                    r,
+                    1.0,
+                    if unlocked {
+                        Color::rgba(255, 214, 96, 132)
+                    } else {
+                        Color::rgba(120, 140, 168, 48)
+                    },
+                    7.0,
+                );
+                if unlocked {
+                    let (author, work, quote): (&str, &str, &str) = CodexCatalog::entry(idx);
+                    let line: String = format!("{author} {work}：「{quote}」");
+                    draw_fitted_text(
+                        ctx,
+                        Point::new(r.get_x() + 10.0, r.get_y() + (r.get_height() - 14.0) * 0.5),
+                        r.get_width() - 20.0,
+                        &line,
+                        11.2,
+                        Color::rgba(246, 242, 222, 250),
+                    );
+                } else {
+                    draw_fitted_text(
+                        ctx,
+                        Point::new(r.get_x() + 10.0, r.get_y() + (r.get_height() - 14.0) * 0.5),
+                        r.get_width() - 20.0,
+                        UI_CODEX_LOCKED_ZH,
+                        10.8,
+                        Color::rgba(138, 154, 178, 198),
+                    );
+                }
+            }
+        }
+        CodexTab::Stats => {
+            let stats_lines: [String; 5] = [
+                format!(
+                    "累计推石 {} 次 · 完美步频 {} 次 (最高 {} 连) · 绝境稳石 {} 次",
+                    flow.get_total_pushes(),
+                    flow.get_total_perfect_strides(),
+                    flow.get_best_stride_streak(),
+                    flow.get_total_near_miss_saves()
+                ),
+                format!(
+                    "累计登顶 {} 次 · 滑坡跌落 {} 次 · 悲剧淬炼 {} 点 (+{}% 全局)",
+                    flow.get_total_summits(),
+                    flow.get_total_collapses(),
+                    pres.get_tragic_resolve(),
+                    pres.get_tragic_resolve() * 4
+                ),
+                format!(
+                    "生涯总存在点 {} · 峰值现金 {} · 累计套利 {} · 单笔最佳 {}",
+                    format_num(port.get_lifetime_essence()),
+                    format_num(port.get_peak_essence()),
+                    format_num(port.get_total_arbitrage_profit()),
+                    format_num(port.get_best_single_trade())
+                ),
+                format!(
+                    "永恒轮回 {} 次 · 悖论抉择 {} 次 · 已铸圣物 {}/6 · 累计时长 {:.0}s",
+                    pres.get_ascensions(),
+                    pres.get_dilemmas_resolved(),
+                    port.owned_relic_count(),
+                    pres.get_total_play_secs()
+                ),
+                UI_HISTORY_HEADER_ZH.to_string(),
+            ];
+            for (idx, line) in stats_lines.iter().enumerate() {
+                draw_fitted_text(
+                    ctx,
+                    Point::new(body_x, body_y + idx as f32 * 24.0),
+                    body_w,
+                    line,
+                    11.8,
+                    if idx == 4 {
+                        Color::rgba(255, 224, 118, 250)
+                    } else {
+                        Color::rgba(226, 238, 252, 248)
+                    },
+                );
+            }
+            let hist_y: f32 = body_y + 126.0;
+            let hist: &Vec<RunRecord> = pres.get_run_history();
+            if hist.is_empty() {
+                draw_fitted_text(
+                    ctx,
+                    Point::new(body_x, hist_y),
+                    body_w,
+                    UI_NO_HISTORY_ZH,
+                    11.4,
+                    Color::rgba(154, 174, 198, 224),
+                );
+            } else {
+                for (idx, rec) in hist.iter().rev().enumerate() {
+                    let ry: f32 = hist_y + idx as f32 * 22.0;
+                    if ry + 18.0 > body_bottom {
+                        break;
+                    }
+                    let row_str: String = format!(
+                        "轮回 #{} · {} · 产出 {} · 登顶 {} · 绝境稳石 {} · 耗时 {:.0}s",
+                        rec.get_ascension_num(),
+                        rec.get_school().name_zh(),
+                        format_num(rec.get_run_essence()),
+                        rec.get_summits(),
+                        rec.get_near_misses(),
+                        rec.get_play_secs()
+                    );
+                    draw_fitted_text(
+                        ctx,
+                        Point::new(body_x, ry),
+                        body_w,
+                        &row_str,
+                        11.0,
+                        Color::rgba(208, 224, 246, 242),
+                    );
+                }
+            }
+        }
+    }
     draw_button(
         ctx,
-        b2,
-        UI_BTN_TITLE_ZH,
-        13.2,
-        point_in_rect(ptr, b2),
-        false,
+        back,
+        UI_BTN_BACK_ZH,
+        13.4,
+        point_in_rect(ptr, back),
+        true,
+        true,
+    );
+}
+
+/// Renders the Steam-ready Settings & Keybindings overlay modal.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `f32` - Viewport width in logical pixels.
+/// - `f32` - Viewport height in logical pixels.
+/// - `Rect` - Safe-area content rectangle.
+/// - `Point` - Current pointer position.
+/// - `&HudView<'_>` - Live game state snapshot.
+fn draw_settings_overlay(
+    ctx: &mut GameRenderContext<'_>,
+    vp_w: f32,
+    vp_h: f32,
+    safe: Rect,
+    ptr: Point,
+    view: &HudView<'_>,
+) {
+    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, vp_h), Color::rgba(4, 6, 12, 194));
+    let (card, btns, back): (Rect, [Rect; 4], Rect) = settings_modal_rects(safe);
+    draw_glass_panel(ctx, card, Color::rgba(255, 214, 96, 255), true);
+    draw_centered_text(
+        ctx,
+        Rect::new(card.get_x(), card.get_y() + 14.0, card.get_width(), 32.0),
+        UI_SETTINGS_TITLE_ZH,
+        19.5,
+        Color::rgba(255, 236, 158, 255),
+    );
+    let set: GameSettings = view.get_settings();
+    let vol_lbl: String = if set.get_muted() {
+        UI_BTN_MUTE_OFF_ZH.to_string()
+    } else {
+        format!("{:.0}%", set.get_audio_volume() * 100.0)
+    };
+    let rows: [(&str, String, bool); 4] = [
+        (
+            UI_SET_QUALITY_ZH,
+            set.get_graphics_quality().name_zh().to_string(),
+            set.get_graphics_quality() == GraphicsQuality::High,
+        ),
+        (
+            UI_SET_SHAKE_ZH,
+            if set.get_camera_shake() {
+                UI_ON_ZH.to_string()
+            } else {
+                UI_OFF_ZH.to_string()
+            },
+            set.get_camera_shake(),
+        ),
+        (UI_SET_VOLUME_ZH, vol_lbl, !set.get_muted()),
+        (
+            UI_SET_RHYTHM_ZH,
+            if set.get_rhythm_guide() {
+                UI_ON_ZH.to_string()
+            } else {
+                UI_OFF_ZH.to_string()
+            },
+            set.get_rhythm_guide(),
+        ),
+    ];
+    let lbl_w: f32 = (btns[0].get_x() - card.get_x() - 32.0).max(100.0);
+    for (idx, (label, val_txt, hi)) in rows.iter().enumerate() {
+        let br: Rect = btns[idx];
+        draw_fitted_text(
+            ctx,
+            Point::new(card.get_x() + 20.0, br.get_y() + 10.0),
+            lbl_w,
+            label,
+            13.0,
+            Color::rgba(232, 242, 252, 250),
+        );
+        draw_button(ctx, br, val_txt, 12.4, point_in_rect(ptr, br), *hi, true);
+    }
+    let key_y: f32 = btns[3].bottom() + 18.0;
+    let key_w: f32 = card.get_width() - 40.0;
+    if key_y + 56.0 < back.get_y() {
+        let key_box: Rect = Rect::new(card.get_x() + 20.0, key_y, key_w, 72.0);
+        ctx.fill_rounded_rect(key_box, Color::rgba(16, 22, 34, 232), 9.0);
+        ctx.stroke_rounded_rect(key_box, 1.0, Color::rgba(152, 188, 236, 78), 9.0);
+        draw_fitted_text(
+            ctx,
+            Point::new(key_box.get_x() + 10.0, key_box.get_y() + 8.0),
+            key_w - 20.0,
+            UI_KEYS_LINE1_ZH,
+            10.8,
+            Color::rgba(255, 234, 152, 246),
+        );
+        draw_fitted_text(
+            ctx,
+            Point::new(key_box.get_x() + 10.0, key_box.get_y() + 29.0),
+            key_w - 20.0,
+            UI_KEYS_LINE2_ZH,
+            10.8,
+            Color::rgba(216, 230, 246, 242),
+        );
+        draw_fitted_text(
+            ctx,
+            Point::new(key_box.get_x() + 10.0, key_box.get_y() + 50.0),
+            key_w - 20.0,
+            UI_KEYS_LINE3_ZH,
+            10.8,
+            Color::rgba(182, 206, 236, 236),
+        );
+    }
+    draw_button(
+        ctx,
+        back,
+        UI_BTN_BACK_ZH,
+        13.4,
+        point_in_rect(ptr, back),
+        true,
         true,
     );
 }
@@ -3288,7 +4736,7 @@ fn draw_help_overlay(
     safe: Rect,
     ptr: Point,
 ) {
-    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, vp_h), Color::rgba(4, 6, 12, 188));
+    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, vp_h), Color::rgba(4, 6, 12, 192));
     let (card, back): (Rect, Rect) = help_modal_rects(safe);
     draw_glass_panel(ctx, card, Color::rgba(255, 214, 96, 255), true);
     let compact: bool = card.get_height() < 360.0;
@@ -3301,16 +4749,16 @@ fn draw_help_overlay(
             30.0,
         ),
         UI_HELP_TITLE_ZH,
-        if compact { 17.5 } else { 20.5 },
+        if compact { 17.5 } else { 20.0 },
         Color::rgba(255, 234, 154, 255),
     );
-    let list_top: f32 = card.get_y() + if compact { 48.0 } else { 66.0 };
+    let list_top: f32 = card.get_y() + if compact { 46.0 } else { 62.0 };
     let list_avail: f32 = (back.get_y() - list_top - 10.0).max(120.0);
     let row_step: f32 = (list_avail / (UI_HELP_LINES_ZH.len() as f32)).clamp(18.0, 38.0);
     let line_font: f32 = if compact || card.get_width() < 420.0 {
-        11.2
+        10.8
     } else {
-        12.8
+        12.4
     };
     for (idx, line) in UI_HELP_LINES_ZH.iter().enumerate() {
         draw_fitted_text(
@@ -3326,7 +4774,7 @@ fn draw_help_overlay(
         ctx,
         back,
         UI_BTN_BACK_ZH,
-        13.8,
+        13.6,
         point_in_rect(ptr, back),
         true,
         true,
