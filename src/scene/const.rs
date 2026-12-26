@@ -4,9 +4,12 @@ pub(crate) const TOAST_DURATION_SECS: f32 = 3.2;
 /// Base Essence gained per single stone push before multipliers.
 pub(crate) const BASE_PUSH_ESSENCE: f64 = 2.5;
 
-/// Initial toast shown upon starting a new run.
+/// Initial toast shown upon starting a new run (desktop).
 pub(crate) const TOAST_WELCOME_ZH: &str =
     "卡准金弧按 [Space]/点击推石，[F] 泰坦冲刺，[C] 落袋为安！";
+
+/// Initial toast shown upon starting a new run (mobile touch).
+pub(crate) const TOAST_WELCOME_MOBILE_ZH: &str = "轻触坡面卡准金弧推石，巧用泰坦冲刺与落袋为安！";
 
 /// Toast displayed when resuming a persisted run.
 pub(crate) const TOAST_RESUMED_SAVE_ZH: &str = "已载入持久化账本进度，继续向奥林匹斯进发！";
@@ -14,8 +17,11 @@ pub(crate) const TOAST_RESUMED_SAVE_ZH: &str = "已载入持久化账本进度�
 /// Toast displayed when manual save succeeds.
 pub(crate) const TOAST_SAVED_OK_ZH: &str = "进度与设置已安全原子保存！";
 
-/// Toast displayed when a philosophical dilemma card spawns.
+/// Toast displayed when a philosophical dilemma card spawns (desktop).
 pub(crate) const TOAST_DILEMMA_SPAWN_ZH: &str = "哲学奇遇降临：请用鼠标或 [Q]/[E] 拍板抉择！";
+
+/// Toast displayed when a philosophical dilemma card spawns (mobile touch).
+pub(crate) const TOAST_DILEMMA_SPAWN_MOBILE_ZH: &str = "哲学奇遇降临：请轻触下方卡片拍板抉择！";
 
 /// Toast displayed when an Epicurean frenzy triggers a market pullback.
 pub(crate) const TOAST_FRENZY_PULLBACK_ZH: &str = "狂潮退去，市场进入恐慌回调！做空对冲良机！";
@@ -26,8 +32,11 @@ pub(crate) const TOAST_MUTED_ZH: &str = "音效已静音";
 /// Toast displayed when audio is unmuted.
 pub(crate) const TOAST_UNMUTED_ZH: &str = "音效已开启";
 
-/// Toast displayed when rollback Desperate Catch window triggers.
+/// Toast displayed when rollback Desperate Catch window triggers (desktop).
 pub(crate) const TOAST_ROLLBACK_ALERT_ZH: &str = "陡坡失滑！急按 [Space] 或点击绝境稳石！";
+
+/// Toast displayed when rollback Desperate Catch window triggers (mobile touch).
+pub(crate) const TOAST_ROLLBACK_ALERT_MOBILE_ZH: &str = "陡坡失滑！速轻触坡面绝境稳石！";
 
 /// Toast displayed when Desperate Catch saves the pot.
 pub(crate) const TOAST_CATCH_SAVED_ZH: &str = "绝壁擎石！成功挽救核心奖池并激发肾上腺心流";

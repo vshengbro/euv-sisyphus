@@ -1,6 +1,6 @@
 use super::*;
 
-/// Queries live browser CSS viewport dimensions and device pixel ratio without forcing layout thrashing.
+/// Reads live browser `visualViewport` geometry and compares it with the layout viewport.
 ///
 /// # Arguments
 ///
@@ -8,22 +8,16 @@ use super::*;
 ///
 /// # Returns
 ///
-/// - `(f64, f64, f64, f64, f32)` - `(left, top, css_width, css_height, clamped_dpr)`.
+/// - `(f64, f64, f64, f64, bool)` - `(offset_left, offset_top, css_width, css_height, matches_layout_viewport)`.
 #[cfg(target_arch = "wasm32")]
-fn query_browser_viewport(win: &Window) -> (f64, f64, f64, f64, f32) {
-    let raw_dpr: f64 = win.device_pixel_ratio();
-    let dpr: f32 = if raw_dpr.is_finite() && raw_dpr > 0.0 {
-        ViewportMetrics::clamp_scale(raw_dpr as f32).clamp(WEB_DPR_MIN, WEB_DPR_MAX)
-    } else {
-        1.0
-    };
-    let mut css_w: f64 = win
+fn query_visual_viewport(win: &Window) -> (f64, f64, f64, f64, bool) {
+    let mut layout_w: f64 = win
         .inner_width()
         .ok()
         .and_then(|val: JsValue| val.as_f64())
         .filter(|val: &f64| val.is_finite() && *val >= 64.0)
         .unwrap_or(APP_WINDOW_WIDTH as f64);
-    let mut css_h: f64 = win
+    let mut layout_h: f64 = win
         .inner_height()
         .ok()
         .and_then(|val: JsValue| val.as_f64())
@@ -36,14 +30,131 @@ fn query_browser_viewport(win: &Window) -> (f64, f64, f64, f64, f32) {
         let cw: f64 = f64::from(doc_el.client_width());
         let ch: f64 = f64::from(doc_el.client_height());
         if cw >= 64.0 && ch >= 64.0 {
-            css_w = cw;
-            css_h = ch;
+            layout_w = cw;
+            layout_h = ch;
         }
     }
-    (0.0, 0.0, css_w, css_h, dpr)
+    if let Ok(vv) = Reflect::get(win.as_ref(), &JsValue::from_str(WEB_PROP_VISUAL_VIEWPORT))
+        && !vv.is_null()
+        && !vv.is_undefined()
+    {
+        let vv_scale: f64 = Reflect::get(&vv, &JsValue::from_str(WEB_PROP_SCALE))
+            .ok()
+            .and_then(|val: JsValue| val.as_f64())
+            .filter(|val: &f64| val.is_finite() && *val > 0.0)
+            .unwrap_or(1.0);
+        if vv_scale <= WEB_PINCH_ZOOM_THRESHOLD {
+            let vw: Option<f64> = Reflect::get(&vv, &JsValue::from_str(WEB_PROP_WIDTH))
+                .ok()
+                .and_then(|val: JsValue| val.as_f64())
+                .filter(|val: &f64| val.is_finite() && *val >= 64.0);
+            let vh: Option<f64> = Reflect::get(&vv, &JsValue::from_str(WEB_PROP_HEIGHT))
+                .ok()
+                .and_then(|val: JsValue| val.as_f64())
+                .filter(|val: &f64| val.is_finite() && *val >= 64.0);
+            if let (Some(width_val), Some(height_val)) = (vw, vh) {
+                let offset_left: f64 = Reflect::get(&vv, &JsValue::from_str(WEB_PROP_OFFSET_LEFT))
+                    .ok()
+                    .and_then(|val: JsValue| val.as_f64())
+                    .filter(|val: &f64| val.is_finite())
+                    .unwrap_or(0.0)
+                    .max(0.0);
+                let offset_top: f64 = Reflect::get(&vv, &JsValue::from_str(WEB_PROP_OFFSET_TOP))
+                    .ok()
+                    .and_then(|val: JsValue| val.as_f64())
+                    .filter(|val: &f64| val.is_finite())
+                    .unwrap_or(0.0)
+                    .max(0.0);
+                let matches_layout: bool = offset_left.abs() <= 0.5
+                    && offset_top.abs() <= 0.5
+                    && (width_val - layout_w).abs() <= 1.5
+                    && (height_val - layout_h).abs() <= 1.5;
+                return (
+                    offset_left,
+                    offset_top,
+                    width_val,
+                    height_val,
+                    matches_layout,
+                );
+            }
+        }
+    }
+    (0.0, 0.0, layout_w, layout_h, true)
 }
 
-/// Synchronizes physical `<canvas>` dimensions, HiDPI scale, and CSS `env(safe-area-inset-*)` values into `App`.
+/// Synchronizes `<canvas>` inline CSS dimensions against live `visualViewport` bounds so rotation and toolbar collapse never trap stale boot styles.
+///
+/// # Arguments
+///
+/// - `&HtmlCanvasElement` - Target `<canvas>` element.
+/// - `(f64, f64, f64, f64, bool)` - `(offset_left, offset_top, css_width, css_height, matches_layout_viewport)`.
+#[cfg(target_arch = "wasm32")]
+fn sync_canvas_css_style(canvas: &HtmlCanvasElement, geom: (f64, f64, f64, f64, bool)) {
+    let (offset_left, offset_top, css_w, css_h, matches_layout): (f64, f64, f64, f64, bool) = geom;
+    let css_text: String = if matches_layout {
+        WEB_CANVAS_STYLE_FILL.to_string()
+    } else {
+        format!(
+            "{WEB_CANVAS_STYLE_FIXED_PREFIX}left:{offset_left:.2}px;top:{offset_top:.2}px;width:{css_w:.2}px;height:{css_h:.2}px;{WEB_CANVAS_STYLE_FIXED_SUFFIX}"
+        )
+    };
+    drop(canvas.set_attribute(WEB_ATTR_STYLE, &css_text));
+}
+
+/// Queries live browser CSS viewport dimensions, `<canvas>` client rect offset, and device pixel ratio.
+///
+/// # Arguments
+///
+/// - `&Window` - Active browser window.
+/// - `Option<&HtmlCanvasElement>` - Optional mounted `<canvas>` whose inline CSS and bounding rect should be synchronized.
+///
+/// # Returns
+///
+/// - `(f64, f64, f64, f64, f32)` - `(left, top, css_width, css_height, clamped_dpr)`.
+#[cfg(target_arch = "wasm32")]
+fn query_browser_viewport(
+    win: &Window,
+    canvas: Option<&HtmlCanvasElement>,
+) -> (f64, f64, f64, f64, f32) {
+    let raw_dpr: f64 = win.device_pixel_ratio();
+    let dpr: f32 = if raw_dpr.is_finite() && raw_dpr > 0.0 {
+        ViewportMetrics::clamp_scale(raw_dpr as f32).clamp(WEB_DPR_MIN, WEB_DPR_MAX)
+    } else {
+        1.0
+    };
+    let geom: (f64, f64, f64, f64, bool) = query_visual_viewport(win);
+    let (offset_left, offset_top, mut css_w, mut css_h, matches_layout): (
+        f64,
+        f64,
+        f64,
+        f64,
+        bool,
+    ) = geom;
+    let mut left: f64 = offset_left;
+    let mut top: f64 = offset_top;
+    if let Some(canvas_el) = canvas {
+        sync_canvas_css_style(canvas_el, geom);
+        let rect: DomRect = canvas_el.get_bounding_client_rect();
+        if rect.left().is_finite() {
+            left = rect.left();
+        }
+        if rect.top().is_finite() {
+            top = rect.top();
+        }
+        if matches_layout
+            && rect.width().is_finite()
+            && rect.width() >= 64.0
+            && rect.height().is_finite()
+            && rect.height() >= 64.0
+        {
+            css_w = rect.width();
+            css_h = rect.height();
+        }
+    }
+    (left, top, css_w, css_h, dpr)
+}
+
+/// Synchronizes `<canvas>` CSS style, physical backing dimensions, HiDPI scale, and live `env(safe-area-inset-*)` values into `App`.
 ///
 /// # Arguments
 ///
@@ -51,7 +162,8 @@ fn query_browser_viewport(win: &Window) -> (f64, f64, f64, f64, f32) {
 /// - `&HtmlCanvasElement` - Target `<canvas>` element.
 #[cfg(target_arch = "wasm32")]
 fn sync_browser_viewport_and_safe_area(win: &Window, canvas: &HtmlCanvasElement) {
-    let (left, top, css_w, css_h, dpr): (f64, f64, f64, f64, f32) = query_browser_viewport(win);
+    let (left, top, css_w, css_h, dpr): (f64, f64, f64, f64, f32) =
+        query_browser_viewport(win, Some(canvas));
     WEB_VIEWPORT_CACHE.with(|cell: &Cell<(f64, f64, f64, f64, f32)>| {
         cell.set((left, top, css_w, css_h, dpr));
     });
@@ -84,22 +196,48 @@ fn sync_browser_viewport_and_safe_area(win: &Window, canvas: &HtmlCanvasElement)
     });
 }
 
-/// Converts a browser DOM `MouseEvent` / `PointerEvent` into a cross-platform `euv` [`PointerEvent`].
+/// Normalizes a browser `PointerEvent.pointerId` into a stable non-zero cross-platform pointer identifier.
 ///
 /// # Arguments
 ///
-/// - `&MouseEvent` - Browser DOM pointer or mouse event.
+/// - `&PointerEvent` - Browser DOM pointer event.
+///
+/// # Returns
+///
+/// - `u64` - Stable non-zero pointer identifier.
+#[cfg(target_arch = "wasm32")]
+fn normalize_dom_pointer_id(dom_ev: &PointerEvent) -> u64 {
+    (dom_ev.pointer_id() as i64)
+        .unsigned_abs()
+        .saturating_add(1)
+}
+
+/// Converts a browser DOM `PointerEvent` into a cross-platform `euv` [`euv::PointerEvent`] preserving real pointer id, device class, and canvas client offset.
+///
+/// # Arguments
+///
+/// - `&PointerEvent` - Browser DOM pointer event.
 /// - `Option<bool>` - Explicit pressed override (`Some(true)` on down, `Some(false)` on up, `None` on move).
 ///
 /// # Returns
 ///
-/// - `PointerEvent` - Normalized `euv` pointer event.
+/// - `euv::PointerEvent` - Normalized `euv` pointer event.
 #[cfg(target_arch = "wasm32")]
-fn translate_dom_pointer(dom_ev: &MouseEvent, force_pressed: Option<bool>) -> PointerEvent {
+fn translate_dom_pointer(dom_ev: &PointerEvent, force_pressed: Option<bool>) -> euv::PointerEvent {
     let (left, top, _, _, _): (f64, f64, f64, f64, f32) = WEB_VIEWPORT_CACHE.with(Cell::get);
     let lx: f32 = (f64::from(dom_ev.client_x()) - left) as f32;
     let ly: f32 = (f64::from(dom_ev.client_y()) - top) as f32;
-    let pressed: bool = force_pressed.unwrap_or_else(|| dom_ev.buttons() != 0);
+    let pid: u64 = normalize_dom_pointer_id(dom_ev);
+    let ptype: String = dom_ev.pointer_type();
+    let device: PointerDevice = if ptype == WEB_PTR_TYPE_TOUCH {
+        PointerDevice::Touch
+    } else if ptype == WEB_PTR_TYPE_PEN {
+        PointerDevice::Stylus
+    } else {
+        PointerDevice::Mouse
+    };
+    let pressed: bool =
+        force_pressed.unwrap_or_else(|| dom_ev.buttons() != 0 || device == PointerDevice::Touch);
     let pressure: f32 = if pressed { 1.0 } else { 0.0 };
     let mods: Modifiers = Modifiers::new(
         dom_ev.shift_key(),
@@ -112,14 +250,24 @@ fn translate_dom_pointer(dom_ev: &MouseEvent, force_pressed: Option<bool>) -> Po
         1 => PointerButton::Auxiliary,
         _ => PointerButton::Primary,
     };
-    PointerEvent::new(
-        1,
-        PointerDevice::Mouse,
-        Point::new(lx, ly),
-        button,
-        pressure,
-        mods,
-    )
+    euv::PointerEvent::new(pid, device, Point::new(lx, ly), button, pressure, mods)
+}
+
+/// Dispatches a `WindowEvent::PointerCancel` for `pid` into the active web runtime.
+///
+/// # Arguments
+///
+/// - `u64` - Normalized pointer identifier to cancel.
+#[cfg(target_arch = "wasm32")]
+fn dispatch_web_pointer_cancel(pid: u64) {
+    WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
+        if let Ok(mut guard) = slot.try_borrow_mut()
+            && let Some(app_ref) = guard.as_mut()
+        {
+            let wid: WindowId = app_ref.get_window_state().get_id();
+            app_ref.dispatch_window_event(WindowEvent::PointerCancel(wid, pid));
+        }
+    });
 }
 
 /// Schedules the next browser `requestAnimationFrame` callback on `win`.
@@ -150,7 +298,8 @@ pub fn euv_sisyphus_web_boot() {
     let Some(doc): Option<Document> = win.document() else {
         return;
     };
-    let (left, top, css_w, css_h, dpr): (f64, f64, f64, f64, f32) = query_browser_viewport(&win);
+    let (left, top, css_w, css_h, dpr): (f64, f64, f64, f64, f32) =
+        query_browser_viewport(&win, None);
     WEB_VIEWPORT_CACHE.with(|cell: &Cell<(f64, f64, f64, f64, f32)>| {
         cell.set((left, top, css_w, css_h, dpr));
     });
@@ -193,26 +342,27 @@ pub fn euv_sisyphus_web_boot() {
     sync_browser_viewport_and_safe_area(&win, &canvas);
     WEB_RESIZE_DIRTY.with(|flag: &Cell<bool>| flag.set(false));
     let canvas_down: HtmlCanvasElement = canvas.clone();
-    let on_down: Closure<dyn FnMut(MouseEvent)> = Closure::wrap(Box::new(move |ev: MouseEvent| {
-        let focused: bool = window()
-            .and_then(|w: Window| w.document())
-            .and_then(|d: Document| d.active_element())
-            .is_some_and(|el: Element| el.is_equal_node(Some(canvas_down.as_ref())));
-        if !focused {
-            drop(canvas_down.focus());
-        }
-        let ptr: PointerEvent = translate_dom_pointer(&ev, Some(true));
-        WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
-            if let Ok(mut guard) = slot.try_borrow_mut()
-                && let Some(app_ref) = guard.as_mut()
-            {
-                let wid: WindowId = app_ref.get_window_state().get_id();
-                app_ref.dispatch_window_event(WindowEvent::PointerMove(wid, ptr));
-                app_ref.dispatch_window_event(WindowEvent::PointerDown(wid, ptr));
+    let on_down: Closure<dyn FnMut(PointerEvent)> =
+        Closure::wrap(Box::new(move |ev: PointerEvent| {
+            let focused: bool = window()
+                .and_then(|w: Window| w.document())
+                .and_then(|d: Document| d.active_element())
+                .is_some_and(|el: Element| el.is_equal_node(Some(canvas_down.as_ref())));
+            if !focused {
+                drop(canvas_down.focus());
             }
-        });
-    })
-        as Box<dyn FnMut(MouseEvent)>);
+            drop(canvas_down.set_pointer_capture(ev.pointer_id()));
+            let ptr: euv::PointerEvent = translate_dom_pointer(&ev, Some(true));
+            WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
+                if let Ok(mut guard) = slot.try_borrow_mut()
+                    && let Some(app_ref) = guard.as_mut()
+                {
+                    let wid: WindowId = app_ref.get_window_state().get_id();
+                    app_ref.dispatch_window_event(WindowEvent::PointerMove(wid, ptr));
+                    app_ref.dispatch_window_event(WindowEvent::PointerDown(wid, ptr));
+                }
+            });
+        }) as Box<dyn FnMut(PointerEvent)>);
     drop(
         canvas.add_event_listener_with_callback(
             WEB_EV_POINTER_DOWN,
@@ -220,18 +370,18 @@ pub fn euv_sisyphus_web_boot() {
         ),
     );
     on_down.forget();
-    let on_move: Closure<dyn FnMut(MouseEvent)> = Closure::wrap(Box::new(move |ev: MouseEvent| {
-        let ptr: PointerEvent = translate_dom_pointer(&ev, None);
-        WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
-            if let Ok(mut guard) = slot.try_borrow_mut()
-                && let Some(app_ref) = guard.as_mut()
-            {
-                let wid: WindowId = app_ref.get_window_state().get_id();
-                app_ref.dispatch_window_event(WindowEvent::PointerMove(wid, ptr));
-            }
-        });
-    })
-        as Box<dyn FnMut(MouseEvent)>);
+    let on_move: Closure<dyn FnMut(PointerEvent)> =
+        Closure::wrap(Box::new(move |ev: PointerEvent| {
+            let ptr: euv::PointerEvent = translate_dom_pointer(&ev, None);
+            WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
+                if let Ok(mut guard) = slot.try_borrow_mut()
+                    && let Some(app_ref) = guard.as_mut()
+                {
+                    let wid: WindowId = app_ref.get_window_state().get_id();
+                    app_ref.dispatch_window_event(WindowEvent::PointerMove(wid, ptr));
+                }
+            });
+        }) as Box<dyn FnMut(PointerEvent)>);
     drop(
         canvas.add_event_listener_with_callback(
             WEB_EV_POINTER_MOVE,
@@ -239,19 +389,85 @@ pub fn euv_sisyphus_web_boot() {
         ),
     );
     on_move.forget();
-    let on_up: Closure<dyn FnMut(MouseEvent)> = Closure::wrap(Box::new(move |ev: MouseEvent| {
-        let ptr: PointerEvent = translate_dom_pointer(&ev, Some(false));
+    let canvas_up: HtmlCanvasElement = canvas.clone();
+    let on_canvas_up: Closure<dyn FnMut(PointerEvent)> =
+        Closure::wrap(Box::new(move |ev: PointerEvent| {
+            ev.stop_propagation();
+            let ptr: euv::PointerEvent = translate_dom_pointer(&ev, Some(false));
+            WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
+                if let Ok(mut guard) = slot.try_borrow_mut()
+                    && let Some(app_ref) = guard.as_mut()
+                {
+                    let wid: WindowId = app_ref.get_window_state().get_id();
+                    app_ref.dispatch_window_event(WindowEvent::PointerUp(wid, ptr));
+                }
+            });
+            drop(canvas_up.release_pointer_capture(ev.pointer_id()));
+        }) as Box<dyn FnMut(PointerEvent)>);
+    drop(canvas.add_event_listener_with_callback(
+        WEB_EV_POINTER_UP,
+        on_canvas_up.as_ref().unchecked_ref(),
+    ));
+    on_canvas_up.forget();
+    let on_win_up: Closure<dyn FnMut(PointerEvent)> =
+        Closure::wrap(Box::new(move |ev: PointerEvent| {
+            let ptr: euv::PointerEvent = translate_dom_pointer(&ev, Some(false));
+            WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
+                if let Ok(mut guard) = slot.try_borrow_mut()
+                    && let Some(app_ref) = guard.as_mut()
+                {
+                    let wid: WindowId = app_ref.get_window_state().get_id();
+                    app_ref.dispatch_window_event(WindowEvent::PointerUp(wid, ptr));
+                }
+            });
+        }) as Box<dyn FnMut(PointerEvent)>);
+    drop(
+        win.add_event_listener_with_callback(WEB_EV_POINTER_UP, on_win_up.as_ref().unchecked_ref()),
+    );
+    on_win_up.forget();
+    let on_cancel: Closure<dyn FnMut(PointerEvent)> =
+        Closure::wrap(Box::new(move |ev: PointerEvent| {
+            ev.stop_propagation();
+            dispatch_web_pointer_cancel(normalize_dom_pointer_id(&ev));
+        }) as Box<dyn FnMut(PointerEvent)>);
+    drop(canvas.add_event_listener_with_callback(
+        WEB_EV_POINTER_CANCEL,
+        on_cancel.as_ref().unchecked_ref(),
+    ));
+    drop(canvas.add_event_listener_with_callback(
+        WEB_EV_LOST_POINTER_CAPTURE,
+        on_cancel.as_ref().unchecked_ref(),
+    ));
+    on_cancel.forget();
+    let on_win_cancel: Closure<dyn FnMut(PointerEvent)> =
+        Closure::wrap(Box::new(move |ev: PointerEvent| {
+            dispatch_web_pointer_cancel(normalize_dom_pointer_id(&ev));
+        }) as Box<dyn FnMut(PointerEvent)>);
+    drop(win.add_event_listener_with_callback(
+        WEB_EV_POINTER_CANCEL,
+        on_win_cancel.as_ref().unchecked_ref(),
+    ));
+    on_win_cancel.forget();
+    let on_ctx_menu: Closure<dyn FnMut(Event)> = Closure::wrap(Box::new(move |ev: Event| {
+        ev.prevent_default();
+    }) as Box<dyn FnMut(Event)>);
+    drop(canvas.add_event_listener_with_callback(
+        WEB_EV_CONTEXT_MENU,
+        on_ctx_menu.as_ref().unchecked_ref(),
+    ));
+    on_ctx_menu.forget();
+    let on_blur: Closure<dyn FnMut(JsValue)> = Closure::wrap(Box::new(move |_: JsValue| {
         WEB_APP_RUNTIME.with(|slot: &RefCell<Option<App>>| {
             if let Ok(mut guard) = slot.try_borrow_mut()
                 && let Some(app_ref) = guard.as_mut()
             {
                 let wid: WindowId = app_ref.get_window_state().get_id();
-                app_ref.dispatch_window_event(WindowEvent::PointerUp(wid, ptr));
+                app_ref.dispatch_window_event(WindowEvent::Focused(wid, false));
             }
         });
-    }) as Box<dyn FnMut(MouseEvent)>);
-    drop(win.add_event_listener_with_callback(WEB_EV_POINTER_UP, on_up.as_ref().unchecked_ref()));
-    on_up.forget();
+    }) as Box<dyn FnMut(JsValue)>);
+    drop(win.add_event_listener_with_callback(WEB_EV_BLUR, on_blur.as_ref().unchecked_ref()));
+    on_blur.forget();
     let on_key_down: Closure<dyn FnMut(KeyboardEvent)> =
         Closure::wrap(Box::new(move |ev: KeyboardEvent| {
             let key_str: String = ev.key();
@@ -307,6 +523,39 @@ pub fn euv_sisyphus_web_boot() {
             on_resize.as_ref().unchecked_ref(),
         ),
     );
+    drop(win.add_event_listener_with_callback(WEB_EV_FOCUS, on_resize.as_ref().unchecked_ref()));
+    drop(win.add_event_listener_with_callback(WEB_EV_PAGESHOW, on_resize.as_ref().unchecked_ref()));
+    if let Ok(screen_val) = Reflect::get(win.as_ref(), &JsValue::from_str(WEB_PROP_SCREEN))
+        && !screen_val.is_null()
+        && !screen_val.is_undefined()
+        && let Ok(orient_val) = Reflect::get(&screen_val, &JsValue::from_str(WEB_PROP_ORIENTATION))
+        && let Ok(orient_target) = orient_val.dyn_into::<EventTarget>()
+    {
+        drop(
+            orient_target.add_event_listener_with_callback(
+                WEB_EV_CHANGE,
+                on_resize.as_ref().unchecked_ref(),
+            ),
+        );
+    }
+    if let Ok(vv_val) = Reflect::get(win.as_ref(), &JsValue::from_str(WEB_PROP_VISUAL_VIEWPORT))
+        && !vv_val.is_null()
+        && !vv_val.is_undefined()
+        && let Ok(vv_target) = vv_val.dyn_into::<EventTarget>()
+    {
+        drop(
+            vv_target.add_event_listener_with_callback(
+                WEB_EV_RESIZE,
+                on_resize.as_ref().unchecked_ref(),
+            ),
+        );
+        drop(
+            vv_target.add_event_listener_with_callback(
+                WEB_EV_SCROLL,
+                on_resize.as_ref().unchecked_ref(),
+            ),
+        );
+    }
     on_resize.forget();
     let win_raf: Window = win.clone();
     let canvas_raf: HtmlCanvasElement = canvas.clone();

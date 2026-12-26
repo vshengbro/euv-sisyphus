@@ -194,6 +194,15 @@ impl SisyphusScene {
         )
     }
 
+    /// Returns whether the active viewport resolves to a mobile touch layout (`MobilePortrait` or `MobileLandscape`).
+    ///
+    /// # Returns
+    ///
+    /// - `bool` - `true` when mobile touch layout is active.
+    fn is_mobile_layout(&self) -> bool {
+        self.active_layout().get_mode() != LayoutMode::Desktop
+    }
+
     /// Checks whether a case-insensitive ASCII character key was pressed this frame.
     ///
     /// # Arguments
@@ -507,7 +516,12 @@ impl SisyphusScene {
                     14,
                     Color::rgba(255, 118, 86, 255),
                 );
-                self.show_toast(TOAST_ROLLBACK_ALERT_ZH.to_string());
+                let alert_copy: &str = if self.is_mobile_layout() {
+                    TOAST_ROLLBACK_ALERT_MOBILE_ZH
+                } else {
+                    TOAST_ROLLBACK_ALERT_ZH
+                };
+                self.show_toast(alert_copy.to_string());
             }
             PushOutcome::DesperateCatchSaved {
                 salvaged_pot,
@@ -899,8 +913,11 @@ impl SisyphusScene {
                     Color::rgba(255, 218, 96, 255),
                     true,
                 );
+                let is_mobile: bool = self.is_mobile_layout();
                 self.show_toast(if had_save {
                     TOAST_RESUMED_SAVE_ZH.to_string()
+                } else if is_mobile {
+                    TOAST_WELCOME_MOBILE_ZH.to_string()
                 } else {
                     TOAST_WELCOME_ZH.to_string()
                 });
@@ -915,7 +932,12 @@ impl SisyphusScene {
                 self.get_sound().play(SoundEvent::Ascend);
                 self.get_mut_vfx()
                     .trigger_flash(Color::rgba(255, 224, 116, 255), 0.34);
-                self.show_toast(TOAST_WELCOME_ZH.to_string());
+                let welcome_copy: &str = if self.is_mobile_layout() {
+                    TOAST_WELCOME_MOBILE_ZH
+                } else {
+                    TOAST_WELCOME_ZH
+                };
+                self.show_toast(welcome_copy.to_string());
                 let _: bool = self.persist_now();
             }
             UiAction::ResumeGame => {
@@ -1467,13 +1489,18 @@ impl GameScene for SisyphusScene {
             self.apply_action(action);
         } else {
             let ptr: Point = input.get_pointer_position();
-            let mut swipe_consumed: bool = false;
-            if self.get_screen() == UiScreen::Playing && self.get_vp_w() < 920.0 {
+            let has_dilemma: bool = self.get_prestige().try_get_active_dilemma().is_some();
+            let has_save: bool = self.get_save().get_has_saved_run();
+            let is_mobile_play: bool =
+                self.get_screen() == UiScreen::Playing && self.is_mobile_layout() && !has_dilemma;
+            if is_mobile_play {
                 if input.is_button_just_pressed(PointerButton::Primary) {
                     self.set_swipe_active(true);
                     self.set_swipe_start_x(ptr.get_x());
                     self.set_swipe_start_y(ptr.get_y());
-                } else if !input.is_button_down(PointerButton::Primary) && self.get_swipe_active() {
+                }
+                if input.is_button_just_released(PointerButton::Primary) && self.get_swipe_active()
+                {
                     let dx: f32 = ptr.get_x() - self.get_swipe_start_x();
                     let dy: f32 = ptr.get_y() - self.get_swipe_start_y();
                     self.set_swipe_active(false);
@@ -1484,15 +1511,27 @@ impl GameScene for SisyphusScene {
                             self.get_mobile_tab().next().next()
                         };
                         self.apply_action(UiAction::SelectMobileTab(next_tab));
-                        swipe_consumed = true;
+                    } else if dx.hypot(dy) < 24.0
+                        && let Some(action) = hit_test_ui_point(
+                            ptr,
+                            (self.get_vp_w(), self.get_vp_h()),
+                            self.get_safe_insets(),
+                            (
+                                self.get_screen(),
+                                self.get_mobile_tab(),
+                                self.get_codex_tab(),
+                                has_dilemma,
+                                has_save,
+                            ),
+                        )
+                    {
+                        self.apply_action(action);
                     }
+                } else if !input.is_button_down(PointerButton::Primary) && self.get_swipe_active() {
+                    self.set_swipe_active(false);
                 }
             } else {
                 self.set_swipe_active(false);
-            }
-            if !swipe_consumed {
-                let has_dilemma: bool = self.get_prestige().try_get_active_dilemma().is_some();
-                let has_save: bool = self.get_save().get_has_saved_run();
                 if let Some(action) = poll_ui_click(
                     input,
                     (self.get_vp_w(), self.get_vp_h()),
@@ -1548,7 +1587,12 @@ impl GameScene for SisyphusScene {
             self.get_mut_vfx().add_trauma(0.40);
             self.get_mut_vfx()
                 .trigger_flash(Color::rgba(255, 214, 96, 255), 0.22);
-            self.show_toast(TOAST_DILEMMA_SPAWN_ZH.to_string());
+            let dilemma_copy: &str = if self.is_mobile_layout() {
+                TOAST_DILEMMA_SPAWN_MOBILE_ZH
+            } else {
+                TOAST_DILEMMA_SPAWN_ZH
+            };
+            self.show_toast(dilemma_copy.to_string());
         }
         if pullback_fired {
             self.get_mut_market().trigger_pullback();

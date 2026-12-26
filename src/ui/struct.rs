@@ -9,6 +9,56 @@ pub struct IconAtlas {
     pub(crate) boulders: [ImageBuffer; BOULDER_ZONE_COUNT],
 }
 
+/// Precomputed title-screen safe-area geometry guaranteeing proportional hero diorama framing and card-contained buttons.
+#[derive(Clone, Copy, CustomDebug, Getter)]
+pub(crate) struct TitleLayout {
+    /// Top discipline pill badge rectangle.
+    #[get(type(copy))]
+    pub(crate) badge_rect: Rect,
+    /// Bottom obsidian backdrop card strictly containing title copy and all menu buttons.
+    #[get(type(copy))]
+    pub(crate) card_rect: Rect,
+    /// Horizontal inner padding inside `card_rect`.
+    #[get(type(copy))]
+    pub(crate) card_pad_x: f32,
+    /// Diorama bounding rectangle spanning from below the badge to the bottom edge.
+    #[get(type(copy))]
+    pub(crate) diorama_rect: Rect,
+    /// Hero boulder center coordinate framed cleanly above `card_rect`.
+    #[get(type(copy))]
+    pub(crate) orb_center: Point,
+    /// Hero boulder radius scaled to prevent Sisyphus or the boulder from overlapping `card_rect`.
+    #[get(type(copy))]
+    pub(crate) orb_radius: f32,
+    /// Main localized game title vertical anchor inside `card_rect`.
+    #[get(type(copy))]
+    pub(crate) title_y: f32,
+    /// Main localized game title font size in logical points.
+    #[get(type(copy))]
+    pub(crate) title_font: f32,
+    /// English monumental subtitle vertical anchor inside `card_rect`.
+    #[get(type(copy))]
+    pub(crate) title_en_y: f32,
+    /// Localized feature or saved-run subtitle vertical anchor inside `card_rect`.
+    #[get(type(copy))]
+    pub(crate) subtitle_y: f32,
+    /// Primary Continue/Start CTA button rectangle.
+    #[get(type(copy))]
+    pub(crate) primary_btn: Rect,
+    /// Optional Start New Run secondary CTA rectangle.
+    #[get(type(copy))]
+    pub(crate) new_run_btn: Rect,
+    /// Codex button rectangle.
+    #[get(type(copy))]
+    pub(crate) codex_btn: Rect,
+    /// Settings button rectangle.
+    #[get(type(copy))]
+    pub(crate) settings_btn: Rect,
+    /// Help guide button rectangle.
+    #[get(type(copy))]
+    pub(crate) help_btn: Rect,
+}
+
 /// Visual parameters for rendering the sculpted runic boulder, Sisyphus figure, and stride timing arc.
 #[derive(Clone, Copy, CustomDebug, Getter)]
 pub(crate) struct StoneVisual {

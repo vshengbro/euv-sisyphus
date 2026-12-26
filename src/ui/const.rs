@@ -173,8 +173,11 @@ pub(crate) const UI_ORB_HINT_DESKTOP_ZH: &str = "点坡/Space推石 · 卡金弧
 /// Stone interaction hint (mobile).
 pub(crate) const UI_ORB_HINT_MOBILE_ZH: &str = "轻触推石 · 卡金弧完美步频";
 
-/// Desperate Catch urgent prompt.
+/// Desperate Catch urgent prompt (desktop).
 pub(crate) const UI_ROLLBACK_CATCH_ZH: &str = "绝境稳石！急按 [Space] 或点击稳住巨石";
+
+/// Desperate Catch urgent prompt (mobile touch).
+pub(crate) const UI_ROLLBACK_CATCH_MOBILE_ZH: &str = "绝境稳石！速轻触坡面稳住巨石";
 
 /// Active Flow State badge caption.
 pub(crate) const UI_FLOW_ACTIVE_ZH: &str = "★ 黄金心流 2.0x";
@@ -191,8 +194,11 @@ pub(crate) const UI_PAUSE_TITLE_ZH: &str = "西西弗斯账本 · 已暂停";
 /// Codex overlay title.
 pub(crate) const UI_CODEX_TITLE_ZH: &str = "奥林匹斯圣物锻炉与哲学典籍";
 
-/// Settings overlay title.
+/// Settings overlay title (desktop).
 pub(crate) const UI_SETTINGS_TITLE_ZH: &str = "系统设置与操作键位";
+
+/// Settings overlay title (mobile touch).
+pub(crate) const UI_SETTINGS_TITLE_MOBILE_ZH: &str = "系统设置与触控指南";
 
 /// Settings row label: graphics quality.
 pub(crate) const UI_SET_QUALITY_ZH: &str = "视觉特效与大气光影画质";
@@ -223,6 +229,16 @@ pub(crate) const UI_KEYS_LINE2_ZH: &str =
 /// Controls legend line 3 in Settings.
 pub(crate) const UI_KEYS_LINE3_ZH: &str =
     "[X] 圣物典籍   [O] 系统设置   [M] 静音切换   [H] 玩法指南   [Esc] 暂停/返回";
+
+/// Touch controls legend line 1 in Settings (mobile).
+pub(crate) const UI_TOUCH_LINE1_ZH: &str = "轻触坡面：推石 / 绝境稳石   左右滑动：切换底部面板标签";
+
+/// Touch controls legend line 2 in Settings (mobile).
+pub(crate) const UI_TOUCH_LINE2_ZH: &str =
+    "下方按钮：泰坦冲刺 · 落袋为安 · 多空对冲交易 · 永恒轮回";
+
+/// Touch controls legend line 3 in Settings (mobile).
+pub(crate) const UI_TOUCH_LINE3_ZH: &str = "顶部图标：音效开关 · 圣物典籍 · 系统设置 · 暂停与保存";
 
 /// Codex relics forge button label when already forged.
 pub(crate) const UI_RELIC_OWNED_ZH: &str = "已铸造";
@@ -257,7 +273,7 @@ pub(crate) const UI_BTN_OPEN_FORGE_ZH: &str = "开启圣物锻炉与成就 [X]";
 /// Help guide modal title.
 pub(crate) const UI_HELP_TITLE_ZH: &str = "三学科神话攀登完全指南";
 
-/// Concise guide lines.
+/// Concise guide lines (desktop).
 pub(crate) const UI_HELP_LINES_ZH: [&str; 8] = [
     "1. 【步频推石】在金弧甜区内按 [Space]/点击触发「完美步频」：+45% 海拔、低体耗、高暴击！",
     "2. 【四重山域】塔尔塔罗斯焦土(18°) → 灼铜断脊(24°) → 云巅圣阶(31°) → 奥林匹斯日蚀(38°)。",
@@ -267,4 +283,16 @@ pub(crate) const UI_HELP_LINES_ZH: [&str; 8] = [
     "6. 【五大学派】斯多葛 / 荒诞派 / 享乐派 / 虚无派 / 实用派各具强力机制与代偿，随时切换策略。",
     "7. 【圣物羁绊】按 [X] 消耗顿悟铸造 6 大神话圣物，与对应学派或双圣物配对即可点亮强力羁绊。",
     "8. 【永恒轮回】累计产出达 1.5K 按 [A] 飞升凝练永久顿悟，全部进度与统计自动跨重启持久保存！",
+];
+
+/// Concise guide lines (mobile touch).
+pub(crate) const UI_HELP_LINES_MOBILE_ZH: [&str; 8] = [
+    "1. 【步频推石】在金弧甜区内轻触坡面触发「完美步频」：+45% 海拔、低体耗、高暴击！",
+    "2. 【四重山域】塔尔塔罗斯焦土(18°) → 灼铜断脊(24°) → 云巅圣阶(31°) → 奥林匹斯日蚀(38°)。",
+    "3. 【泰坦冲刺】动量≥55% 且体力充足时点击「泰坦冲刺」点燃 2.2x 极速冲刺，留意体力与抓地。",
+    "4. 【绝境稳石】高海拔滑坡触发 0.95s 挽救窗：速轻触坡面抢救奖池；跌落亦化为「悲剧淬炼」。",
+    "5. 【多空对冲】切换「行情对冲」分页，在繁荣/恐慌周期中半仓做多、全部平仓或做空双向套利！",
+    "6. 【五大学派】在「五派圣物」分页切换斯多葛、荒诞、享乐、虚无与实用五大学派策略。",
+    "7. 【圣物羁绊】点击顶部皇冠打开圣物锻炉，消耗顿悟铸造 6 大神话圣物并点亮羁绊。",
+    "8. 【永恒轮回】累计产出达 1.5K 点击「轮回」凝练永久顿悟，左右滑动可快速切换分页！",
 ];
