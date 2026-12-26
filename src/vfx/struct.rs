@@ -277,4 +277,20 @@ pub struct VfxEngine {
     /// Deterministic PRNG seed for particle trajectories.
     #[get(type(copy))]
     pub(crate) seed: u32,
+    /// Remaining display timer in seconds for the monumental milestone banner and heavenly light column.
+    #[get(type(copy))]
+    pub(crate) banner_timer: f32,
+    /// Total duration in seconds of the active milestone celebration banner.
+    #[get(type(copy))]
+    pub(crate) banner_duration: f32,
+    /// Horizontal anchor coordinate of the vertical heavenly light column.
+    #[get(type(copy))]
+    pub(crate) banner_x: f32,
+    /// Accent color tinting the light column and celebratory crest banner.
+    #[get(type(copy))]
+    pub(crate) banner_color: Color,
+    /// Primary title rendered inside the monumental celebration crest banner.
+    pub(crate) banner_title: String,
+    /// Secondary subtitle rendered inside the monumental celebration crest banner.
+    pub(crate) banner_subtitle: String,
 }

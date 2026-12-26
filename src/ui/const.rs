@@ -1,5 +1,5 @@
 /// Total pre-baked `64x64` UI icons in [`IconAtlas`].
-pub(crate) const ICON_COUNT: usize = 16;
+pub(crate) const ICON_COUNT: usize = 22;
 
 /// Pixel dimension for each pre-baked `2x2`-supersampled HUD icon.
 pub(crate) const ICON_TEX_SIZE: u32 = 64;
@@ -9,6 +9,24 @@ pub(crate) const BOULDER_ZONE_COUNT: usize = 4;
 
 /// Pixel dimension for each pre-baked `2x2`-supersampled sculpted boulder texture.
 pub(crate) const BOULDER_TEX_SIZE: u32 = 160;
+
+/// Grid columns and rows in each pre-baked rotating sculpted boulder sprite sheet (`4x4 = 16` angles).
+pub(crate) const BOULDER_SHEET_COLS: u32 = 4;
+
+/// Total pre-baked rotation angles per zone boulder sprite sheet.
+pub(crate) const BOULDER_SHEET_FRAMES: usize = 16;
+
+/// Pixel edge size of each rotated boulder frame inside the `512x512` sprite sheet.
+pub(crate) const BOULDER_FRAME_SIZE: u32 = 128;
+
+/// Pixel edge size of the pre-baked smooth Gaussian atmospheric glow sprite sheet.
+pub(crate) const GLOW_TEX_SIZE: u32 = 128;
+
+/// Frame width of each painterly volumetric cloud bank inside the `512x128` cloud sprite sheet.
+pub(crate) const CLOUD_FRAME_W: u32 = 256;
+
+/// Frame height of each painterly volumetric cloud bank inside the `512x128` cloud sprite sheet.
+pub(crate) const CLOUD_FRAME_H: u32 = 128;
 
 /// Simulated mobile portrait top safe-area inset (Dynamic Island).
 pub(crate) const SIM_PORTRAIT_SAFE_TOP: f32 = 52.0;
@@ -269,6 +287,21 @@ pub(crate) const UI_CODEX_LOCKED_ZH: &str =
 
 /// Open relic forge quick CTA on right panel.
 pub(crate) const UI_BTN_OPEN_FORGE_ZH: &str = "开启圣物锻炉与成就 [X]";
+
+/// Compact chart pill tag for long average entry cost line.
+pub(crate) const UI_CHART_AVG_ZH: &str = "多均";
+
+/// Compact chart pill tag for short hedge entry line.
+pub(crate) const UI_CHART_SHORT_ZH: &str = "空入";
+
+/// Celebratory crest banner title when conquering Olympus summit.
+pub(crate) const UI_CELEB_SUMMIT_TITLE_ZH: &str = "★ 登顶奥林匹斯之巅 ★";
+
+/// Celebratory crest banner subtitle when conquering Olympus summit.
+pub(crate) const UI_CELEB_SUMMIT_SUB_ZH: &str = "群星加冕 · 巅峰奖池与永久顿悟落袋";
+
+/// Celebratory crest banner subtitle when completing Eternal Return ascension.
+pub(crate) const UI_CELEB_ASCEND_SUB_ZH: &str = "永恒轮回重铸神格 · 圣物与永久倍率永存";
 
 /// Help guide modal title.
 pub(crate) const UI_HELP_TITLE_ZH: &str = "三学科神话攀登完全指南";

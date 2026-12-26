@@ -57,7 +57,7 @@ use euv::{
     self, App, AppConfig, AppMode, Color, FlexFactor, FrameStats, GameEngineHost,
     GameRenderContext, GameScene, HeadlessPlatform, ImageBuffer, InputState, KeyCode,
     KeyValueStore, Length, PlatformBackend, PlatformError, PlatformKind, Point, PointerButton,
-    PresentMode, Rect, RenderConfig, RenderMode, SafeAreaInsets, Signal, Size, Style,
+    PresentMode, Rect, RenderConfig, RenderMode, SafeAreaInsets, Signal, Size, SpriteSheet, Style,
     SystemFontInfo, TextStyle, style,
 };
 #[cfg(test)]

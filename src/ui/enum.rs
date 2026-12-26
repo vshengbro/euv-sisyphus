@@ -84,6 +84,18 @@ pub enum IconKind {
     Guide,
     /// Twin champagne-gold pillars icon (`Pause`).
     Pause,
+    /// Bespoke sculpted Atlas celestial sphere & marble cradle medallion (`ChalkOfAtlas`).
+    RelicChalkOfAtlas,
+    /// Bespoke sculpted feathered Hermes Talaria winged sandal medallion (`HermesSandals`).
+    RelicHermesSandals,
+    /// Bespoke sculpted crowned golden coin-ledger medallion (`MidasLedger`).
+    RelicMidasLedger,
+    /// Bespoke sculpted blazing Mediterranean beacon lantern medallion (`CamusLantern`).
+    RelicCamusLantern,
+    /// Bespoke sculpted fractured obsidian crescent mirror medallion (`AbyssalMirror`).
+    RelicAbyssalMirror,
+    /// Bespoke sculpted coiled Ouroboros sun-seal medallion (`OuroborosSeal`).
+    RelicOuroborosSeal,
 }
 
 /// Active top-level UI screen mode.

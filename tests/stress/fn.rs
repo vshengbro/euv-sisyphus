@@ -332,6 +332,74 @@ fn stress_headless_all_screens_and_viewports() {
         olympus_scene,
         Some("sisyphus-play-olympus-dilemma.png"),
     );
+    let mut olympus_surge_scene: SisyphusScene =
+        SisyphusScene::create_with_mode(true, MobilePreviewMode::Desktop, None);
+    olympus_surge_scene.set_screen(UiScreen::Playing);
+    olympus_surge_scene.set_anim_time(9.2);
+    olympus_surge_scene
+        .get_mut_portfolio()
+        .add_essence(42_500.0);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .buy_asset(AssetKind::Labor);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .buy_asset(AssetKind::Capital);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .buy_asset(AssetKind::Credit);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .buy_asset(AssetKind::Algorithm);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .unlock_relic(RelicKind::ChalkOfAtlas);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .unlock_relic(RelicKind::HermesSandals);
+    let _: bool = olympus_surge_scene
+        .get_mut_portfolio()
+        .unlock_relic(RelicKind::CamusLantern);
+    olympus_surge_scene
+        .get_mut_prestige()
+        .adopt_school(School::Absurdism);
+    olympus_surge_scene.get_mut_prestige().set_insight(38);
+    olympus_surge_scene.get_mut_prestige().set_ascensions(5);
+    olympus_surge_scene.get_mut_flow().set_altitude(91.0);
+    olympus_surge_scene.get_mut_flow().set_pending_pot(19_400.0);
+    olympus_surge_scene.get_mut_flow().set_momentum(0.98);
+    olympus_surge_scene.get_mut_flow().set_combo(16);
+    olympus_surge_scene.get_mut_flow().set_in_flow(true);
+    olympus_surge_scene.get_mut_flow().set_surge_secs(3.6);
+    olympus_surge_scene.get_mut_flow().set_stride_phase(0.5);
+    olympus_surge_scene
+        .get_mut_flow()
+        .set_weather(WeatherKind::DivineEclipse);
+    olympus_surge_scene.get_mut_flow().set_stride_streak(12);
+    olympus_surge_scene.get_mut_vfx().spawn_lightning(
+        706.0,
+        368.0,
+        5,
+        132.0,
+        Color::rgba(146, 236, 255, 255),
+    );
+    olympus_surge_scene.get_mut_vfx().spawn_speed_lines(
+        Rect::new(360.0, 100.0, 640.0, 620.0),
+        18,
+        Color::rgba(255, 234, 152, 235),
+    );
+    olympus_surge_scene.get_mut_vfx().trigger_celebration(
+        "✦ 踏入新山域 · 奥林匹斯日蚀 ✦".to_string(),
+        "神谕日蚀极光 · 38° 终极险峰".to_string(),
+        Color::rgba(232, 182, 255, 255),
+        706.0,
+        2.5,
+    );
+    let _: usize = render_scene_frame(
+        MobilePreviewMode::Desktop,
+        olympus_surge_scene,
+        Some("sisyphus-play-olympus-surge.png"),
+    );
     let mut codex_scene: SisyphusScene =
         SisyphusScene::create_with_mode(true, MobilePreviewMode::Desktop, None);
     codex_scene.set_screen(UiScreen::Codex);
@@ -398,8 +466,20 @@ fn stress_headless_all_screens_and_viewports() {
     let mut land_scene: SisyphusScene =
         SisyphusScene::create_with_mode(true, MobilePreviewMode::Landscape, None);
     land_scene.set_screen(UiScreen::Playing);
+    land_scene.set_anim_time(7.4);
+    land_scene.get_mut_portfolio().add_essence(9_600.0);
+    let _: bool = land_scene.get_mut_portfolio().buy_asset(AssetKind::Labor);
+    let _: bool = land_scene.get_mut_portfolio().buy_asset(AssetKind::Capital);
     land_scene.get_mut_flow().set_altitude(68.0);
-    let _: usize = render_scene_frame(MobilePreviewMode::Landscape, land_scene, None);
+    land_scene.get_mut_flow().set_pending_pot(4_400.0);
+    land_scene.get_mut_flow().set_momentum(0.84);
+    land_scene.get_mut_flow().set_in_flow(true);
+    land_scene.get_mut_flow().set_stride_phase(0.5);
+    let _: usize = render_scene_frame(
+        MobilePreviewMode::Landscape,
+        land_scene,
+        Some("sisyphus-mobile-landscape.png"),
+    );
     let elapsed_ms: u128 = start.elapsed().as_millis();
     assert!(elapsed_ms < 25_000);
 }

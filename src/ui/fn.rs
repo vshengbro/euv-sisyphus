@@ -469,12 +469,68 @@ fn draw_monumental_panel(
         accent.get_red(),
         accent.get_green(),
         accent.get_blue(),
-        if energized { 235 } else { 155 },
+        if energized { 238 } else { 164 },
     );
-    draw_diamond_stud(ctx, Point::new(x0, y0), 2.5, bracket_col);
-    draw_diamond_stud(ctx, Point::new(x1, y0), 2.5, bracket_col);
-    draw_diamond_stud(ctx, Point::new(x0, y1), 2.5, bracket_col);
-    draw_diamond_stud(ctx, Point::new(x1, y1), 2.5, bracket_col);
+    let fil_col: Color = Color::rgba(255, 234, 166, if energized { 224 } else { 126 });
+    let arm: f32 = (rect.get_width().min(rect.get_height()) * 0.08).clamp(8.0, 18.0);
+    ctx.draw_line(
+        Point::new(x0 + 4.0, y0),
+        Point::new(x0 + arm, y0),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x0, y0 + 4.0),
+        Point::new(x0, y0 + arm),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x1 - arm, y0),
+        Point::new(x1 - 4.0, y0),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x1, y0 + 4.0),
+        Point::new(x1, y0 + arm),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x0 + 4.0, y1),
+        Point::new(x0 + arm, y1),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x0, y1 - arm),
+        Point::new(x0, y1 - 4.0),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x1 - arm, y1),
+        Point::new(x1 - 4.0, y1),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(x1, y1 - arm),
+        Point::new(x1, y1 - 4.0),
+        1.1,
+        fil_col,
+    );
+    ctx.draw_line(
+        Point::new(rect.get_x() + 26.0, rect.bottom() - 2.0),
+        Point::new(rect.right() - 26.0, rect.bottom() - 2.0),
+        1.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 84),
+    );
+    draw_diamond_stud(ctx, Point::new(x0, y0), 2.6, bracket_col);
+    draw_diamond_stud(ctx, Point::new(x1, y0), 2.6, bracket_col);
+    draw_diamond_stud(ctx, Point::new(x0, y1), 2.6, bracket_col);
+    draw_diamond_stud(ctx, Point::new(x1, y1), 2.6, bracket_col);
 }
 
 /// Draws a standard opaque glass panel delegating to [`draw_monumental_panel`].
@@ -576,13 +632,17 @@ fn draw_icon_button(
     if let Some(icon_buf) = icon_opt {
         if label.is_empty() {
             let isz: f32 = (rect.get_width().min(rect.get_height()) * 0.56).clamp(16.0, 24.0);
+            let icx: f32 = rect.get_x() + rect.get_width() * 0.5;
+            let icy: f32 = rect.get_y() + rect.get_height() * 0.5;
+            if primary && enabled {
+                ctx.fill_circle(
+                    Point::new(icx, icy),
+                    isz * 0.58,
+                    Color::rgba(14, 18, 28, 240),
+                );
+            }
             ctx.draw_image(
-                Rect::new(
-                    rect.get_x() + (rect.get_width() - isz) * 0.5,
-                    rect.get_y() + (rect.get_height() - isz) * 0.5,
-                    isz,
-                    isz,
-                ),
+                Rect::new(icx - isz * 0.5, icy - isz * 0.5, isz, isz),
                 icon_buf,
             );
             return;
@@ -591,7 +651,7 @@ fn draw_icon_button(
         let fg: Color = if !enabled {
             Color::rgba(126, 140, 162, 188)
         } else if primary {
-            Color::rgba(14, 16, 24, 255)
+            Color::rgba(10, 12, 18, 255)
         } else {
             Color::rgba(244, 248, 255, 252)
         };
@@ -600,19 +660,21 @@ fn draw_icon_button(
         let (fitted, eff_font): (String, f32) =
             fit_text_to_width_scaled(label, font, (font * 0.75).max(9.5), avail_text_w, scale);
         let tw: f32 = measure_text_w(&fitted, eff_font, scale);
-        let group_w: f32 = isz + 5.0 + tw;
+        let group_w: f32 = isz + 6.0 + tw;
         let gx: f32 = (rect.get_x() + (rect.get_width() - group_w) * 0.5).max(rect.get_x() + 5.0);
-        ctx.draw_image(
-            Rect::new(gx, rect.get_y() + (rect.get_height() - isz) * 0.5, isz, isz),
-            icon_buf,
-        );
+        let iy: f32 = rect.get_y() + (rect.get_height() - isz) * 0.5;
+        if primary && enabled {
+            let ic_pt: Point = Point::new(gx + isz * 0.5, iy + isz * 0.5);
+            ctx.fill_circle(ic_pt, isz * 0.58, Color::rgba(14, 18, 28, 242));
+        }
+        ctx.draw_image(Rect::new(gx, iy, isz, isz), icon_buf);
         let ty: f32 = rect.get_y() + (rect.get_height() - eff_font * 1.24) * 0.5;
-        ctx.draw_text_str(Point::new(gx + isz + 5.0, ty), &fitted, eff_font, fg);
+        ctx.draw_text_str(Point::new(gx + isz + 6.0, ty), &fitted, eff_font, fg);
     } else {
         let fg: Color = if !enabled {
             Color::rgba(126, 140, 162, 188)
         } else if primary {
-            Color::rgba(14, 16, 24, 255)
+            Color::rgba(10, 12, 18, 255)
         } else {
             Color::rgba(244, 248, 255, 252)
         };
@@ -643,15 +705,15 @@ fn draw_button(
     draw_icon_button(ctx, rect, None, label, font, (hovered, primary, enabled));
 }
 
-/// Draws a silhouetted classical Greek Doric temple pediment perched on a mountain ridge crest.
+/// Draws a multi-column carved Acropolis Doric temple colonnade with stepped stylobate, fluted columns, pediment, and acroterion rim lighting.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
-/// - `Point` - Base center coordinate on the ridge.
+/// - `Point` - Base center coordinate perched on the ridge plateau.
 /// - `f32` - Width scale of the temple silhouette.
 /// - `Color` - Main silhouette fill color.
-/// - `Color` - Sunlit roof rim highlight color.
+/// - `Color` - Sunlit marble cornice rim highlight color.
 fn draw_greek_temple_silhouette(
     ctx: &mut GameRenderContext<'_>,
     base: Point,
@@ -664,32 +726,367 @@ fn draw_greek_temple_silhouette(
     let hw: f32 = width * 0.5;
     let col_h: f32 = width * 0.34;
     let ped_h: f32 = width * 0.16;
-    ctx.fill_rect(Rect::new(bx - hw * 1.06, by - 4.0, width * 1.06, 5.0), fill);
-    ctx.fill_rect(Rect::new(bx - hw, by - col_h - 6.0, width, 5.5), fill);
+    ctx.fill_rect(Rect::new(bx - hw * 1.14, by - 2.0, width * 1.14, 4.0), fill);
+    ctx.fill_rect(Rect::new(bx - hw * 1.07, by - 5.2, width * 1.07, 3.6), fill);
+    ctx.fill_rect(Rect::new(bx - hw * 1.01, by - 8.2, width * 1.01, 3.2), fill);
+    ctx.draw_line(
+        Point::new(bx - hw * 1.06, by - 8.2),
+        Point::new(bx + hw * 1.06, by - 8.2),
+        0.9,
+        Color::rgba(rim.get_red(), rim.get_green(), rim.get_blue(), 112),
+    );
+    let ent_y: f32 = by - 8.2 - col_h - 6.2;
+    ctx.fill_rect(Rect::new(bx - hw * 1.03, ent_y, width * 1.03, 6.4), fill);
+    ctx.draw_line(
+        Point::new(bx - hw * 1.04, ent_y),
+        Point::new(bx + hw * 1.04, ent_y),
+        1.2,
+        rim,
+    );
     ctx.fill_triangle(
-        Point::new(bx - hw * 1.05, by - col_h - 6.0),
-        Point::new(bx, by - col_h - 6.0 - ped_h),
-        Point::new(bx + hw * 1.05, by - col_h - 6.0),
+        Point::new(bx - hw * 1.08, ent_y),
+        Point::new(bx, ent_y - ped_h),
+        Point::new(bx + hw * 1.08, ent_y),
         fill,
     );
+    ctx.fill_triangle(
+        Point::new(bx - hw * 0.84, ent_y - 1.2),
+        Point::new(bx, ent_y - ped_h * 0.74),
+        Point::new(bx + hw * 0.84, ent_y - 1.2),
+        Color::rgba(
+            fill.get_red().saturating_sub(10),
+            fill.get_green().saturating_sub(10),
+            fill.get_blue().saturating_sub(8),
+            fill.get_alpha(),
+        ),
+    );
     ctx.draw_line(
-        Point::new(bx - hw * 1.05, by - col_h - 6.0),
-        Point::new(bx, by - col_h - 6.0 - ped_h),
-        1.4,
+        Point::new(bx - hw * 1.08, ent_y),
+        Point::new(bx, ent_y - ped_h),
+        1.5,
         rim,
     );
     ctx.draw_line(
-        Point::new(bx, by - col_h - 6.0 - ped_h),
-        Point::new(bx + hw * 1.05, by - col_h - 6.0),
+        Point::new(bx, ent_y - ped_h),
+        Point::new(bx + hw * 1.08, ent_y),
+        1.15,
+        rim,
+    );
+    draw_diamond_stud(ctx, Point::new(bx, ent_y - ped_h - 2.2), 2.4, rim);
+    let cols: usize = 8;
+    let cw: f32 = (width * 0.056).max(2.0);
+    for idx in 0..cols {
+        let frac: f32 = idx as f32 / (cols - 1) as f32;
+        let cx: f32 = bx - hw * 0.88 + frac * (width * 0.88) - cw * 0.5;
+        ctx.fill_rect(Rect::new(cx, by - 8.2 - col_h, cw, col_h), fill);
+        ctx.fill_rect(Rect::new(cx - 1.1, by - 8.2 - col_h, cw + 2.2, 2.4), fill);
+        ctx.draw_line(
+            Point::new(cx, by - 8.2 - col_h),
+            Point::new(cx, by - 8.2),
+            0.85,
+            Color::rgba(rim.get_red(), rim.get_green(), rim.get_blue(), 118),
+        );
+    }
+}
+
+/// Draws a weathered Acropolis ruined colonnade stump and classical draped statue silhouette on a rocky terrace.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Point` - Base anchor coordinate on the cliff terrace.
+/// - `f32` - Scale factor for the ruin cluster.
+/// - `Color` - Silhouette fill color.
+/// - `Color` - Rim highlight color.
+fn draw_marble_ruin_silhouette(
+    ctx: &mut GameRenderContext<'_>,
+    base: Point,
+    scale: f32,
+    fill: Color,
+    rim: Color,
+) {
+    let bx: f32 = base.get_x();
+    let by: f32 = base.get_y();
+    let pw: f32 = 16.0 * scale;
+    let ph: f32 = 12.0 * scale;
+    ctx.fill_rect(Rect::new(bx - pw * 0.5, by - ph, pw, ph), fill);
+    ctx.draw_line(
+        Point::new(bx - pw * 0.5, by - ph),
+        Point::new(bx + pw * 0.5, by - ph),
         1.1,
         rim,
     );
-    let cols: usize = 6;
-    let cw: f32 = (width * 0.068).max(2.2);
-    for idx in 0..cols {
-        let frac: f32 = idx as f32 / (cols - 1) as f32;
-        let cx: f32 = bx - hw * 0.86 + frac * (width * 0.86) - cw * 0.5;
-        ctx.fill_rect(Rect::new(cx, by - col_h - 1.0, cw, col_h), fill);
+    let torso_top: f32 = by - ph - 22.0 * scale;
+    ctx.fill_triangle(
+        Point::new(bx - 5.5 * scale, by - ph),
+        Point::new(bx + 5.5 * scale, by - ph),
+        Point::new(bx - 1.0 * scale, torso_top),
+        fill,
+    );
+    ctx.fill_triangle(
+        Point::new(bx - 6.0 * scale, torso_top + 6.0 * scale),
+        Point::new(bx + 15.0 * scale, torso_top - 10.0 * scale),
+        Point::new(bx + 3.0 * scale, torso_top + 11.0 * scale),
+        fill,
+    );
+    ctx.fill_triangle(
+        Point::new(bx - 2.0 * scale, torso_top + 4.0 * scale),
+        Point::new(bx - 14.0 * scale, torso_top - 7.0 * scale),
+        Point::new(bx - 5.0 * scale, torso_top + 10.0 * scale),
+        fill,
+    );
+    ctx.fill_circle(
+        Point::new(bx - 0.8 * scale, torso_top - 3.5 * scale),
+        3.6 * scale,
+        fill,
+    );
+    ctx.draw_line(
+        Point::new(bx - 6.0 * scale, torso_top + 6.0 * scale),
+        Point::new(bx + 15.0 * scale, torso_top - 10.0 * scale),
+        1.1,
+        rim,
+    );
+    let col_x: f32 = bx - 22.0 * scale;
+    let col_h: f32 = 24.0 * scale;
+    ctx.fill_rect(Rect::new(col_x, by - col_h, 5.2 * scale, col_h), fill);
+    ctx.fill_triangle(
+        Point::new(col_x, by - col_h),
+        Point::new(col_x + 5.2 * scale, by - col_h),
+        Point::new(col_x + 1.2 * scale, by - col_h - 4.5 * scale),
+        fill,
+    );
+    ctx.draw_line(
+        Point::new(col_x, by - col_h),
+        Point::new(col_x, by),
+        0.95,
+        rim,
+    );
+    let col2_x: f32 = bx + 18.0 * scale;
+    let col2_h: f32 = 15.0 * scale;
+    ctx.fill_rect(Rect::new(col2_x, by - col2_h, 4.8 * scale, col2_h), fill);
+    ctx.draw_line(
+        Point::new(col2_x, by - col2_h),
+        Point::new(col2_x, by),
+        0.9,
+        rim,
+    );
+}
+
+/// Renders an organic jagged Cyclopean mountain ridgeline polygon from ordered crest vertices down to `base_y`.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `&[Point]` - Left-to-right mountain crest vertices.
+/// - `f32` - Bottom baseline Y coordinate.
+/// - `Color` - Mountain body silhouette fill color.
+/// - `Color` - Sunlit upper ridge rim highlight color.
+/// - `f32` - Ridge rim stroke width.
+fn draw_ridge_range(
+    ctx: &mut GameRenderContext<'_>,
+    pts: &[Point],
+    base_y: f32,
+    fill: Color,
+    rim: Color,
+    rim_w: f32,
+) {
+    if pts.len() < 2 {
+        return;
+    }
+    let solid_fill: Color = Color::rgb(fill.get_red(), fill.get_green(), fill.get_blue());
+    for idx in 1..pts.len() {
+        let p0: Point = pts[idx - 1];
+        let p1: Point = pts[idx];
+        let x0: f32 = p0.get_x() - 0.75;
+        let x1: f32 = p1.get_x() + 0.75;
+        let top0: Point = Point::new(x0, p0.get_y());
+        let top1: Point = Point::new(x1, p1.get_y());
+        let b0: Point = Point::new(x0, base_y + 2.0);
+        let b1: Point = Point::new(x1, base_y + 2.0);
+        ctx.fill_triangle(top0, top1, b1, solid_fill);
+        ctx.fill_triangle(top0, b1, b0, solid_fill);
+    }
+    for idx in 1..pts.len() {
+        ctx.draw_line(pts[idx - 1], pts[idx], rim_w, rim);
+    }
+}
+
+/// Renders a silky zero-banding Gaussian radial atmospheric glow sprite centered at `center` with outer radius `radius`.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `&IconAtlas` - Pre-baked art atlas supplying the smooth Gaussian glow sheet.
+/// - `Point` - Glow center coordinate.
+/// - `f32` - Outer glow radius in logical pixels.
+/// - `Color` - Multiplicative tint color and opacity.
+fn draw_radial_glow(
+    ctx: &mut GameRenderContext<'_>,
+    icons: &IconAtlas,
+    center: Point,
+    radius: f32,
+    tint: Color,
+) {
+    if radius <= 1.0 || tint.get_alpha() == 0 {
+        return;
+    }
+    let diam: f32 = radius * 2.0;
+    ctx.draw_sprite_frame(
+        icons.get_glow_sheet(),
+        0,
+        Rect::new(center.get_x() - radius, center.get_y() - radius, diam, diam),
+        tint,
+    );
+}
+
+/// Renders one pre-baked painterly cumulus cloud bank with smooth lit underside and zero circle-overlap seams.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `&IconAtlas` - Pre-baked art atlas supplying the two-variant painterly cloud sheet.
+/// - `u32` - Cloud silhouette variant (`0` or `1`).
+/// - `Point` - Cloud center coordinate.
+/// - `(f32, f32)` - `(width, height)` destination size in logical pixels.
+/// - `Color` - Zone-reactive atmospheric tint and opacity.
+fn draw_painterly_cloud(
+    ctx: &mut GameRenderContext<'_>,
+    icons: &IconAtlas,
+    variant: u32,
+    center: Point,
+    size: (f32, f32),
+    tint: Color,
+) {
+    if size.0 <= 2.0 || size.1 <= 2.0 || tint.get_alpha() == 0 {
+        return;
+    }
+    ctx.draw_sprite_frame(
+        icons.get_cloud_sheet(),
+        variant % 2,
+        Rect::new(
+            center.get_x() - size.0 * 0.5,
+            center.get_y() - size.1 * 0.5,
+            size.0,
+            size.1,
+        ),
+        tint,
+    );
+}
+
+/// Analytically clips the exact mountain slope tangent line `contact + t * (tx, ty)` against the arena rectangle so the stone ramp never bends off the boulder contact point.
+///
+/// # Arguments
+///
+/// - `Point` - Boulder-on-ramp contact coordinate.
+/// - `(f32, f32)` - Unit uphill slope tangent `(tx, ty)`.
+/// - `Rect` - Clipping bounds rectangle.
+///
+/// # Returns
+///
+/// - `(Point, Point)` - Exact clipped `(low_pt, high_pt)` endpoints strictly on the slope line.
+fn clip_slope_segment(contact: Point, tangent: (f32, f32), bounds: Rect) -> (Point, Point) {
+    let ox: f32 = contact.get_x();
+    let oy: f32 = contact.get_y();
+    let tx: f32 = tangent.0;
+    let ty: f32 = tangent.1;
+    let mut t_min: f32 = -bounds.get_width() * 1.5;
+    let mut t_max: f32 = bounds.get_width() * 1.5;
+    if tx.abs() > 1e-4 {
+        let tx0: f32 = (bounds.get_x() - ox) / tx;
+        let tx1: f32 = (bounds.right() - ox) / tx;
+        t_min = t_min.max(tx0.min(tx1));
+        t_max = t_max.min(tx0.max(tx1));
+    }
+    if ty.abs() > 1e-4 {
+        let ty0: f32 = (bounds.get_y() - oy) / ty;
+        let ty1: f32 = (bounds.bottom() - oy) / ty;
+        t_min = t_min.max(ty0.min(ty1));
+        t_max = t_max.min(ty0.max(ty1));
+    }
+    if t_min >= t_max {
+        return (
+            Point::new(bounds.get_x(), oy.clamp(bounds.get_y(), bounds.bottom())),
+            Point::new(bounds.right(), oy.clamp(bounds.get_y(), bounds.bottom())),
+        );
+    }
+    (
+        Point::new(ox + tx * t_min, oy + ty * t_min),
+        Point::new(ox + tx * t_max, oy + ty * t_max),
+    )
+}
+
+/// Renders a graceful animated two-segment soaring mountain eagle silhouette gliding across Cloud Spire skies.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Point` - Eagle torso coordinate.
+/// - `f32` - Wingspan in logical pixels.
+/// - `f32` - Wing-flap oscillation phase in radians.
+/// - `Color` - Eagle silhouette color.
+fn draw_soaring_eagle(
+    ctx: &mut GameRenderContext<'_>,
+    center: Point,
+    span: f32,
+    flap_phase: f32,
+    color: Color,
+) {
+    let cx: f32 = center.get_x();
+    let cy: f32 = center.get_y();
+    let lift: f32 = flap_phase.sin() * span * 0.20;
+    let tip_lift: f32 = (flap_phase - 0.55).sin() * span * 0.28;
+    let l_mid: Point = Point::new(cx - span * 0.24, cy - span * 0.10 + lift);
+    let r_mid: Point = Point::new(cx + span * 0.24, cy - span * 0.10 + lift);
+    let l_tip: Point = Point::new(cx - span * 0.52, cy - span * 0.04 + tip_lift);
+    let r_tip: Point = Point::new(cx + span * 0.52, cy - span * 0.04 + tip_lift);
+    let body_tail: Point = Point::new(cx, cy + span * 0.08);
+    ctx.fill_triangle(center, l_mid, body_tail, color);
+    ctx.fill_triangle(center, r_mid, body_tail, color);
+    ctx.draw_line(center, l_mid, 2.2, color);
+    ctx.draw_line(l_mid, l_tip, 1.5, color);
+    ctx.draw_line(center, r_mid, 2.2, color);
+    ctx.draw_line(r_mid, r_tip, 1.5, color);
+}
+
+/// Renders a glowing Tartarus volcanic magma river snaking down dark obsidian cliffs.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `&[Point]` - Ordered river centerline vertices.
+/// - `f32` - Base river stroke width.
+/// - `f32` - Pulsing heat intensity in `[0.0, 1.0]`.
+fn draw_volcanic_magma_river(
+    ctx: &mut GameRenderContext<'_>,
+    pts: &[Point],
+    width: f32,
+    pulse: f32,
+) {
+    let bloom_a: u8 = (46.0 + pulse * 36.0).clamp(0.0, 255.0) as u8;
+    let mid_a: u8 = (165.0 + pulse * 65.0).clamp(0.0, 255.0) as u8;
+    let core_a: u8 = (195.0 + pulse * 55.0).clamp(0.0, 255.0) as u8;
+    for idx in 1..pts.len() {
+        let p0: Point = pts[idx - 1];
+        let p1: Point = pts[idx];
+        let taper: f32 = 0.65 + (idx as f32 / pts.len() as f32) * 0.65;
+        ctx.draw_line(
+            p0,
+            p1,
+            width * 3.1 * taper,
+            Color::rgba(255, 68, 22, bloom_a),
+        );
+        ctx.draw_line(
+            p0,
+            p1,
+            width * 1.45 * taper,
+            Color::rgba(255, 128, 36, mid_a),
+        );
+        ctx.draw_line(
+            p0,
+            p1,
+            width * 0.55 * taper,
+            Color::rgba(255, 232, 134, core_a),
+        );
     }
 }
 
@@ -715,52 +1112,56 @@ pub(crate) fn backdrop_mountain_vertices(vp_w: f32, vp_h: f32) -> (Point, Point,
     )
 }
 
-/// Renders the monumental 4-zone panoramic atmospheric backdrop with continuous altitude lighting, volumetric god-rays, solar eclipse corona, Greek ridge temples, cloud sea, embers, and igniting milestone braziers.
+/// Renders the monumental 4-zone panoramic Greek mountain architecture with zero-seam opaque cyclopean ridges, carved Acropolis colonnades & ruins, animated lit cloud decks, volumetric god-rays, and zone-reactive celestial phenomena framed directly around the active stage vista.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active frame render context.
 /// - `Size` - Viewport dimensions in logical pixels.
-/// - `f32` - Elapsed animation clock in seconds.
-/// - `bool` - Whether golden Flow State or Surge aura is active.
-/// - `f32` - Current climb altitude percentage (`0.0..100.0`).
-/// - `WeatherKind` - Active dynamic mountain weather.
-/// - `GraphicsQuality` - Player graphics quality preset.
+/// - `&IconAtlas` - Pre-baked procedural art atlas supplying smooth Gaussian glows and painterly clouds.
+/// - `(f32, f32, bool, WeatherKind, GraphicsQuality)` - Backdrop environment tuple `(anim_time, altitude, in_flow, weather, quality)`.
+/// - `(f32, f32, f32, f32, bool)` - Stage vista framing `(focal_x, span_w, stage_top, stage_h, is_title)`.
 pub(crate) fn draw_backdrop(
     ctx: &mut GameRenderContext<'_>,
     vp: Size,
-    anim_time: f32,
-    in_flow: bool,
-    altitude: f32,
-    weather: WeatherKind,
-    quality: GraphicsQuality,
+    icons: &IconAtlas,
+    env: (f32, f32, bool, WeatherKind, GraphicsQuality),
+    vista: (f32, f32, f32, f32, bool),
 ) {
+    let (anim_time, altitude, in_flow, weather, quality): (
+        f32,
+        f32,
+        bool,
+        WeatherKind,
+        GraphicsQuality,
+    ) = env;
+    let (focal_x, span_w, stage_top, stage_h, is_title): (f32, f32, f32, f32, bool) = vista;
     let vp_w: f32 = vp.get_width();
     let vp_h: f32 = vp.get_height();
     let alt_t: f32 = (altitude / 100.0).clamp(0.0, 1.0);
     let sky: [(f32, f32, f32); 4] = if alt_t < 0.33 {
         let u: f32 = alt_t / 0.33;
         [
-            lerp_rgb((8.0, 6.0, 14.0), (14.0, 16.0, 34.0), u),
-            lerp_rgb((36.0, 12.0, 18.0), (68.0, 34.0, 32.0), u),
-            lerp_rgb((118.0, 34.0, 18.0), (174.0, 92.0, 42.0), u),
-            lerp_rgb((255.0, 108.0, 46.0), (255.0, 184.0, 82.0), u),
+            lerp_rgb((15.0, 8.0, 24.0), (18.0, 24.0, 48.0), u),
+            lerp_rgb((72.0, 22.0, 28.0), (102.0, 48.0, 38.0), u),
+            lerp_rgb((186.0, 62.0, 26.0), (222.0, 128.0, 56.0), u),
+            lerp_rgb((255.0, 138.0, 58.0), (255.0, 206.0, 96.0), u),
         ]
     } else if alt_t < 0.67 {
         let u: f32 = (alt_t - 0.33) / 0.34;
         [
-            lerp_rgb((14.0, 16.0, 34.0), (18.0, 38.0, 78.0), u),
-            lerp_rgb((68.0, 34.0, 32.0), (66.0, 98.0, 148.0), u),
-            lerp_rgb((174.0, 92.0, 42.0), (238.0, 198.0, 118.0), u),
-            lerp_rgb((255.0, 184.0, 82.0), (255.0, 236.0, 152.0), u),
+            lerp_rgb((18.0, 24.0, 48.0), (18.0, 48.0, 98.0), u),
+            lerp_rgb((102.0, 48.0, 38.0), (68.0, 118.0, 178.0), u),
+            lerp_rgb((222.0, 128.0, 56.0), (248.0, 216.0, 142.0), u),
+            lerp_rgb((255.0, 206.0, 96.0), (255.0, 244.0, 176.0), u),
         ]
     } else {
         let u: f32 = (alt_t - 0.67) / 0.33;
         [
-            lerp_rgb((18.0, 38.0, 78.0), (8.0, 7.0, 22.0), u),
-            lerp_rgb((66.0, 98.0, 148.0), (42.0, 22.0, 68.0), u),
-            lerp_rgb((238.0, 198.0, 118.0), (148.0, 74.0, 94.0), u),
-            lerp_rgb((255.0, 236.0, 152.0), (242.0, 194.0, 255.0), u),
+            lerp_rgb((18.0, 48.0, 98.0), (10.0, 9.0, 32.0), u),
+            lerp_rgb((68.0, 118.0, 178.0), (54.0, 28.0, 98.0), u),
+            lerp_rgb((248.0, 216.0, 142.0), (178.0, 92.0, 134.0), u),
+            lerp_rgb((255.0, 244.0, 176.0), (248.0, 206.0, 255.0), u),
         ]
     };
     let zenith_rgb: (f32, f32, f32) = sky[0];
@@ -773,161 +1174,159 @@ pub(crate) fn draw_backdrop(
         zenith_rgb.2 as u8,
     ));
     let bands: usize = match quality {
-        GraphicsQuality::High => 44,
-        GraphicsQuality::Medium => 28,
-        GraphicsQuality::Low => 14,
+        GraphicsQuality::High => 48,
+        GraphicsQuality::Medium => 30,
+        GraphicsQuality::Low => 16,
     };
-    let bh: f32 = vp_h / bands as f32;
+    let sky_top_y: f32 = if is_title {
+        0.0
+    } else {
+        (stage_top - 48.0).max(0.0)
+    };
+    let sky_span_h: f32 = if is_title {
+        vp_h
+    } else {
+        (stage_h + 150.0).max(200.0)
+    };
+    let bh: f32 = sky_span_h / bands as f32;
     for idx in 0..bands {
         let frac: f32 = idx as f32 / (bands - 1).max(1) as f32;
-        let base_c: (f32, f32, f32) = if frac < 0.55 {
-            lerp_rgb(zenith_rgb, mid_rgb, frac / 0.55)
+        let base_c: (f32, f32, f32) = if frac < 0.52 {
+            lerp_rgb(zenith_rgb, mid_rgb, frac / 0.52)
         } else {
-            lerp_rgb(mid_rgb, horizon_rgb, (frac - 0.55) / 0.45)
+            lerp_rgb(mid_rgb, horizon_rgb, (frac - 0.52) / 0.48)
         };
         let flow_boost: f32 = if in_flow { 14.0 * frac } else { 0.0 };
         ctx.fill_rect(
-            Rect::new(0.0, idx as f32 * bh, vp_w, bh + 0.8),
+            Rect::new(0.0, sky_top_y + idx as f32 * bh, vp_w, bh + 1.2),
             Color::rgb(
                 (base_c.0 + flow_boost).clamp(0.0, 255.0) as u8,
-                (base_c.1 + flow_boost * 0.7).clamp(0.0, 255.0) as u8,
+                (base_c.1 + flow_boost * 0.72).clamp(0.0, 255.0) as u8,
                 base_c.2.clamp(0.0, 255.0) as u8,
             ),
         );
     }
-    let peak_x: f32 = vp_w * 0.5;
-    let peak_y: f32 = vp_h * 0.21;
-    let sun_x: f32 = vp_w * 0.5;
-    let sun_y: f32 = vp_h * (0.29 - alt_t * 0.09);
-    let min_dim: f32 = vp_w.min(vp_h);
+    let tight_stage: bool = !is_title && stage_h < 260.0;
+    let sun_x: f32 = focal_x + if tight_stage { -span_w * 0.16 } else { 0.0 };
+    let sun_y: f32 = if is_title {
+        vp_h * 0.255
+    } else if tight_stage {
+        stage_top + stage_h * 0.27
+    } else {
+        stage_top + stage_h * 0.245
+    };
+    let ref_dim: f32 = if is_title {
+        vp_w.min(vp_h)
+    } else {
+        span_w.min(stage_h)
+    };
     let is_eclipse: bool = alt_t >= 0.72 || weather == WeatherKind::DivineEclipse;
     let sr: u8 = sun_rgb.0.clamp(0.0, 255.0) as u8;
     let sg: u8 = sun_rgb.1.clamp(0.0, 255.0) as u8;
     let sb: u8 = sun_rgb.2.clamp(0.0, 255.0) as u8;
-    let pulse: f32 = (anim_time * 1.5).sin() * 8.0;
-    ctx.fill_circle(
-        Point::new(sun_x, sun_y),
-        min_dim * 0.42 + pulse,
-        Color::rgba(sr, sg, sb, if in_flow { 28 } else { 18 }),
-    );
-    ctx.fill_circle(
-        Point::new(sun_x, sun_y),
-        min_dim * 0.26 + pulse * 0.6,
-        Color::rgba(sr, sg, sb, if in_flow { 48 } else { 32 }),
-    );
-    ctx.fill_circle(
-        Point::new(sun_x, sun_y),
-        min_dim * 0.14,
-        Color::rgba(255, 244, 206, if is_eclipse { 95 } else { 68 }),
-    );
-    let ray_count: usize = match quality {
-        GraphicsQuality::High => 9,
-        GraphicsQuality::Medium => 6,
-        GraphicsQuality::Low => 3,
-    };
-    for ray_idx in 0..ray_count {
-        let phase: f32 = anim_time * 0.14 + (ray_idx as f32 / ray_count as f32) * TAU;
-        let spread: f32 = phase.sin() * 0.52 * vp_w;
-        let half_w: f32 = 24.0 + phase.cos().abs() * 44.0;
-        let ray_alpha: u8 = if in_flow { 24 } else { 14 };
-        ctx.fill_triangle(
-            Point::new(sun_x, sun_y),
-            Point::new(sun_x + spread - half_w, vp_h),
-            Point::new(sun_x + spread + half_w, vp_h),
-            Color::rgba(sr, sg, sb, ray_alpha),
-        );
-    }
-    let disc_r: f32 = (min_dim * 0.088).clamp(28.0, 68.0);
-    if is_eclipse {
-        ctx.fill_circle(
-            Point::new(sun_x, sun_y),
-            disc_r * 1.24,
-            Color::rgba(255, 214, 118, 128),
-        );
-        ctx.fill_circle(
-            Point::new(sun_x, sun_y),
-            disc_r * 1.07,
-            Color::rgba(255, 248, 224, 242),
-        );
-        ctx.fill_circle(Point::new(sun_x, sun_y), disc_r, Color::rgb(9, 7, 18));
-        let flare_ang: f32 = -0.65 + (anim_time * 0.45).sin() * 0.08;
-        let fx: f32 = sun_x + flare_ang.cos() * disc_r * 1.04;
-        let fy: f32 = sun_y + flare_ang.sin() * disc_r * 1.04;
-        ctx.fill_circle(Point::new(fx, fy), 9.0, Color::rgba(255, 252, 232, 235));
-        ctx.draw_line(
-            Point::new(fx - 26.0, fy),
-            Point::new(fx + 26.0, fy),
-            1.6,
-            Color::rgba(255, 244, 198, 200),
-        );
-        ctx.draw_line(
-            Point::new(fx, fy - 26.0),
-            Point::new(fx, fy + 26.0),
-            1.6,
-            Color::rgba(255, 244, 198, 200),
-        );
+    let (mtn_peak, mtn_l, mtn_r): (Point, Point, Point) = backdrop_mountain_vertices(vp_w, vp_h);
+    let half_s: f32 = if is_title {
+        ((mtn_r.get_x() - mtn_l.get_x()) * 0.62).max(vp_w * 0.54)
     } else {
-        ctx.fill_circle(
-            Point::new(sun_x, sun_y),
-            disc_r * 1.05,
-            Color::rgba(255, 242, 188, 148),
-        );
-        ctx.fill_circle(
-            Point::new(sun_x, sun_y),
-            disc_r * 0.72,
-            Color::rgba(255, 250, 224, 210),
-        );
+        span_w * 0.56
+    };
+    if alt_t >= 0.62 || is_eclipse {
+        let aurora_strength: f32 = if is_eclipse {
+            1.0
+        } else {
+            ((alt_t - 0.62) / 0.14).clamp(0.0, 1.0)
+        };
+        let ribbon_segs: usize = match quality {
+            GraphicsQuality::High => 22,
+            GraphicsQuality::Medium => 14,
+            GraphicsQuality::Low => 8,
+        };
+        let aur_x0: f32 = focal_x - half_s * 1.15;
+        let aur_w: f32 = half_s * 2.30;
+        for band in 0..2_usize {
+            let b_off: f32 = band as f32 * 1.15;
+            let base_y: f32 = stage_top + stage_h * (0.04 + band as f32 * 0.12);
+            let col: Color = if band == 0 {
+                Color::rgba(112, 242, 255, (aurora_strength * 72.0) as u8)
+            } else {
+                Color::rgba(226, 138, 255, (aurora_strength * 64.0) as u8)
+            };
+            for s in 0..ribbon_segs {
+                let u0: f32 = s as f32 / ribbon_segs as f32;
+                let u1: f32 = (s + 1) as f32 / ribbon_segs as f32;
+                let x0: f32 = aur_x0 + u0 * aur_w;
+                let x1: f32 = aur_x0 + u1 * aur_w;
+                let w0: f32 = (u0 * 5.6 + anim_time * 0.44 + b_off).sin() * stage_h * 0.055;
+                let w1: f32 = (u1 * 5.6 + anim_time * 0.44 + b_off).sin() * stage_h * 0.055;
+                let h0: f32 = stage_h * (0.14 + (u0 * 7.2 - anim_time * 0.35).cos().abs() * 0.08);
+                let h1: f32 = stage_h * (0.14 + (u1 * 7.2 - anim_time * 0.35).cos().abs() * 0.08);
+                let p0: Point = Point::new(x0, base_y + w0);
+                let p1: Point = Point::new(x1, base_y + w1);
+                let p2: Point = Point::new(x1, base_y + w1 + h1);
+                let p3: Point = Point::new(x0, base_y + w0 + h0);
+                ctx.fill_triangle(p0, p1, p2, col);
+                ctx.fill_triangle(p0, p2, p3, col);
+            }
+        }
     }
     let star_count: usize = match quality {
-        GraphicsQuality::High => 42,
-        GraphicsQuality::Medium => 26,
+        GraphicsQuality::High => 46,
+        GraphicsQuality::Medium => 28,
         GraphicsQuality::Low => 14,
     };
-    let mut star_pts: [Point; 12] = [Point::new(0.0, 0.0); 12];
-    let sky_h: f32 = (vp_h * 0.62).max(64.0);
+    let mut star_pts: [Point; 14] = [Point::new(0.0, 0.0); 14];
+    let star_min_x: f32 = (focal_x - half_s * 0.96).max(16.0);
+    let star_span_x: f32 = ((half_s * 1.92).min(vp_w - 32.0)).max(80.0);
+    let star_min_y: f32 = (stage_top + 14.0).max(16.0);
+    let star_span_y: f32 = (stage_h * 0.56).max(56.0);
     for idx in 0..star_count {
         let fidx: f32 = idx as f32;
-        let speed: f32 = 1.8 + (idx % 4) as f32 * 1.4;
-        let sx: f32 = ((fidx * 223.7 + anim_time * speed) % vp_w).clamp(4.0, (vp_w - 4.0).max(5.0));
-        let sy: f32 = ((fidx * 89.3 + (anim_time * 0.25 + fidx).sin() * 10.0).rem_euclid(sky_h))
-            .clamp(4.0, (vp_h - 4.0).max(5.0));
+        let speed: f32 = 1.2 + (idx % 4) as f32 * 0.9;
+        let sx: f32 = star_min_x + ((fidx * 197.3 + anim_time * speed) % star_span_x);
+        let sy: f32 = star_min_y
+            + ((fidx * 73.9 + (anim_time * 0.22 + fidx).sin() * 6.0).rem_euclid(star_span_y));
         let pt: Point = Point::new(sx, sy);
         if idx < star_pts.len() {
             star_pts[idx] = pt;
         }
-        let twinkle: f32 = (anim_time * 2.3 + fidx * 1.7).sin().abs();
-        let alpha: u8 = ((40.0 + twinkle * 192.0) * (0.45 + alt_t * 0.55)).clamp(0.0, 255.0) as u8;
+        let twinkle: f32 = (anim_time * 2.4 + fidx * 1.7).sin().abs();
+        let vis_boost: f32 = if is_eclipse {
+            0.98
+        } else {
+            0.44 + alt_t * 0.50
+        };
+        let alpha: u8 = ((42.0 + twinkle * 204.0) * vis_boost).clamp(0.0, 255.0) as u8;
         let is_hero: bool = idx % 7 == 0;
         let rad: f32 = if is_hero {
-            2.2
+            1.9
         } else {
-            0.95 + (idx % 3) as f32 * 0.5
+            0.9 + (idx % 3) as f32 * 0.42
         };
         let col: Color = if in_flow || idx % 3 == 0 {
-            Color::rgba(255, 232, 152, alpha)
+            Color::rgba(255, 236, 162, alpha)
         } else {
-            Color::rgba(202, 226, 255, alpha)
+            Color::rgba(206, 232, 255, alpha)
         };
         ctx.fill_circle(pt, rad, col);
-        if is_hero && twinkle > 0.62 {
-            let spark: f32 = 4.6 + twinkle * 2.6;
+        if is_hero && twinkle > 0.54 {
+            let spark: f32 = 4.0 + twinkle * 2.6;
             ctx.draw_line(
                 Point::new(sx - spark, sy),
                 Point::new(sx + spark, sy),
-                0.95,
+                0.85,
                 col,
             );
             ctx.draw_line(
                 Point::new(sx, sy - spark),
                 Point::new(sx, sy + spark),
-                0.95,
+                0.85,
                 col,
             );
         }
     }
-    let max_const_sq: f32 = (vp_w * 0.26) * (vp_w * 0.26);
-    let const_col: Color = Color::rgba(220, 232, 255, if is_eclipse { 48 } else { 24 });
-    for pair in 0..6_usize {
+    let max_const_sq: f32 = (star_span_x * 0.28) * (star_span_x * 0.28);
+    let const_col: Color = Color::rgba(220, 236, 255, if is_eclipse { 68 } else { 26 });
+    for pair in 0..7_usize {
         let p0: Point = star_pts[pair * 2];
         let p1: Point = star_pts[pair * 2 + 1];
         let dx: f32 = p0.get_x() - p1.get_x();
@@ -936,173 +1335,531 @@ pub(crate) fn draw_backdrop(
             ctx.draw_line(p0, p1, 0.85, const_col);
         }
     }
-    let parallax_shift: f32 = alt_t * 28.0;
-    let far_col: Color = Color::rgba(
-        (mid_rgb.0 * 0.55) as u8,
-        (mid_rgb.1 * 0.55) as u8,
-        (mid_rgb.2 * 0.65) as u8,
-        215,
-    );
-    let far_l_y: f32 = vp_h * 0.44 + parallax_shift * 0.5;
-    let far_r_y: f32 = vp_h * 0.42 + parallax_shift * 0.5;
-    let far_half: f32 = (vp_w * 0.34).max((vp_h - far_l_y).max(1.0) * 0.58);
-    ctx.fill_triangle(
-        Point::new(vp_w * 0.14, far_l_y),
-        Point::new((vp_w * 0.14 - far_half).min(-60.0), vp_h),
-        Point::new(vp_w * 0.14 + far_half, vp_h),
-        far_col,
-    );
-    ctx.fill_triangle(
-        Point::new(vp_w * 0.86, far_r_y),
-        Point::new(vp_w * 0.86 - far_half, vp_h),
-        Point::new((vp_w * 0.86 + far_half).max(vp_w + 60.0), vp_h),
-        far_col,
-    );
-    let mid_left_col: Color = Color::rgba(
-        (mid_rgb.0 * 0.36 + 10.0) as u8,
-        (mid_rgb.1 * 0.36 + 10.0) as u8,
-        (mid_rgb.2 * 0.46 + 14.0) as u8,
-        232,
-    );
-    let mid_right_col: Color = Color::rgba(
-        (mid_rgb.0 * 0.44 + 14.0) as u8,
-        (mid_rgb.1 * 0.40 + 12.0) as u8,
-        (mid_rgb.2 * 0.50 + 16.0) as u8,
-        232,
-    );
-    let ridge_l_y: f32 = vp_h * 0.52 + parallax_shift * 0.7;
-    let ridge_r_y: f32 = vp_h * 0.50 + parallax_shift * 0.7;
-    let mid_half: f32 = (vp_w * 0.32).max((vp_h - ridge_l_y).max(1.0) * 0.54);
-    ctx.fill_triangle(
-        Point::new(vp_w * 0.24, ridge_l_y),
-        Point::new((vp_w * 0.24 - mid_half).min(-40.0), vp_h),
-        Point::new(vp_w * 0.24 + mid_half, vp_h),
-        mid_left_col,
-    );
-    ctx.fill_triangle(
-        Point::new(vp_w * 0.76, ridge_r_y),
-        Point::new(vp_w * 0.76 - mid_half, vp_h),
-        Point::new((vp_w * 0.76 + mid_half).max(vp_w + 40.0), vp_h),
-        mid_right_col,
-    );
-    let temple_rim: Color = Color::rgba(sr, sg, sb, 165);
-    draw_greek_temple_silhouette(
+    let pulse: f32 = (anim_time * 1.4).sin() * 4.5;
+    let sun_pt: Point = Point::new(sun_x, sun_y);
+    let max_bloom_r: f32 = ref_dim * 0.54 + pulse;
+    draw_radial_glow(
         ctx,
-        Point::new(vp_w * 0.24, ridge_l_y + 2.0),
-        (vp_w * 0.055).clamp(44.0, 74.0),
-        mid_left_col,
-        temple_rim,
+        icons,
+        sun_pt,
+        max_bloom_r,
+        Color::rgba(sr, sg, sb, if in_flow { 138 } else { 104 }),
     );
-    draw_greek_temple_silhouette(
+    draw_radial_glow(
         ctx,
-        Point::new(vp_w * 0.76, ridge_r_y + 2.0),
-        (vp_w * 0.048).clamp(38.0, 66.0),
-        mid_right_col,
-        temple_rim,
+        icons,
+        sun_pt,
+        max_bloom_r * 0.52,
+        Color::rgba(255, 240, 192, if is_eclipse { 168 } else { 126 }),
     );
-    if alt_t >= 0.36 {
-        let cloud_a: u8 = (((alt_t - 0.36) / 0.64).clamp(0.0, 1.0) * 62.0) as u8;
-        let cloud_y: f32 = vp_h * 0.74;
-        for c_idx in 0..8 {
-            let drift: f32 = (anim_time * (8.0 + (c_idx % 3) as f32 * 4.0) + c_idx as f32 * 195.0)
-                % (vp_w + 240.0)
-                - 120.0;
-            let rad: f32 = 46.0 + (c_idx % 3) as f32 * 24.0;
-            ctx.fill_circle(
-                Point::new(drift, cloud_y + ((c_idx % 2) as f32) * 26.0),
-                rad,
-                Color::rgba(sr, sg, sb, cloud_a),
+    if (0.46..0.78).contains(&alt_t) && !is_eclipse {
+        let mist_k: f32 = (1.0 - ((alt_t - 0.62).abs() / 0.16)).clamp(0.0, 1.0);
+        draw_radial_glow(
+            ctx,
+            icons,
+            Point::new(sun_x - ref_dim * 0.14, sun_y + ref_dim * 0.05),
+            ref_dim * 0.26,
+            Color::rgba(255, 202, 152, (mist_k * 72.0) as u8),
+        );
+        draw_radial_glow(
+            ctx,
+            icons,
+            Point::new(sun_x + ref_dim * 0.14, sun_y + ref_dim * 0.05),
+            ref_dim * 0.26,
+            Color::rgba(142, 228, 255, (mist_k * 64.0) as u8),
+        );
+    }
+    let ray_count: usize = match quality {
+        GraphicsQuality::High => 10,
+        GraphicsQuality::Medium => 6,
+        GraphicsQuality::Low => 4,
+    };
+    let ray_bottom: f32 = (stage_top + stage_h + 48.0).min(vp_h);
+    for ray_idx in 0..ray_count {
+        let phase: f32 = anim_time * 0.11 + (ray_idx as f32 / ray_count as f32) * TAU;
+        let spread: f32 = phase.sin() * half_s * 0.92;
+        let half_w: f32 = (ref_dim * 0.045).clamp(16.0, 38.0) + phase.cos().abs() * 24.0;
+        let shimmer: f32 = 0.65 + (anim_time * 0.9 + ray_idx as f32 * 1.3).sin().abs() * 0.35;
+        let ray_alpha: u8 = ((if in_flow { 18.0 } else { 11.0 }) * shimmer) as u8;
+        ctx.fill_triangle(
+            sun_pt,
+            Point::new(sun_x + spread - half_w, ray_bottom),
+            Point::new(sun_x + spread + half_w, ray_bottom),
+            Color::rgba(sr, sg, sb, ray_alpha),
+        );
+    }
+    let disc_r: f32 = if is_title {
+        (ref_dim * 0.076).clamp(26.0, 56.0)
+    } else {
+        (ref_dim * 0.088).clamp(17.0, 42.0)
+    };
+    if is_eclipse {
+        let spikes: usize = 16;
+        for idx in 0..spikes {
+            let ang: f32 = (idx as f32 / spikes as f32) * TAU + anim_time * 0.11;
+            let len: f32 =
+                disc_r * (1.48 + (anim_time * 2.1 + idx as f32 * 1.7).sin().abs() * 0.48);
+            let p_tip: Point = Point::new(sun_x + ang.cos() * len, sun_y + ang.sin() * len);
+            let perp_x: f32 = -ang.sin() * disc_r * 0.18;
+            let perp_y: f32 = ang.cos() * disc_r * 0.18;
+            let p_base_a: Point = Point::new(
+                sun_x + ang.cos() * disc_r * 0.92 + perp_x,
+                sun_y + ang.sin() * disc_r * 0.92 + perp_y,
+            );
+            let p_base_b: Point = Point::new(
+                sun_x + ang.cos() * disc_r * 0.92 - perp_x,
+                sun_y + ang.sin() * disc_r * 0.92 - perp_y,
+            );
+            ctx.fill_triangle(
+                p_base_a,
+                p_tip,
+                p_base_b,
+                Color::rgba(255, 222, 146, if idx % 2 == 0 { 112 } else { 70 }),
+            );
+        }
+        draw_radial_glow(
+            ctx,
+            icons,
+            sun_pt,
+            disc_r * 2.2,
+            Color::rgba(255, 212, 132, 156),
+        );
+        ctx.fill_circle(sun_pt, disc_r * 1.08, Color::rgba(255, 250, 226, 250));
+        ctx.fill_circle(sun_pt, disc_r, Color::rgb(9, 7, 22));
+        let flare_ang: f32 = -0.66 + (anim_time * 0.36).sin() * 0.06;
+        let fx: f32 = sun_x + flare_ang.cos() * disc_r * 1.04;
+        let fy: f32 = sun_y + flare_ang.sin() * disc_r * 1.04;
+        let flare_pt: Point = Point::new(fx, fy);
+        draw_radial_glow(
+            ctx,
+            icons,
+            flare_pt,
+            disc_r * 0.72,
+            Color::rgba(255, 240, 184, 172),
+        );
+        ctx.fill_circle(
+            flare_pt,
+            (disc_r * 0.20).clamp(4.0, 9.0),
+            Color::rgba(255, 254, 242, 252),
+        );
+        let ray_l: f32 = disc_r * (0.95 + (anim_time * 3.0).sin().abs() * 0.25);
+        ctx.draw_line(
+            Point::new(fx - ray_l, fy),
+            Point::new(fx + ray_l, fy),
+            1.6,
+            Color::rgba(255, 248, 212, 232),
+        );
+        ctx.draw_line(
+            Point::new(fx, fy - ray_l),
+            Point::new(fx, fy + ray_l),
+            1.6,
+            Color::rgba(255, 248, 212, 232),
+        );
+        let diag: f32 = ray_l * 0.56;
+        ctx.draw_line(
+            Point::new(fx - diag, fy - diag),
+            Point::new(fx + diag, fy + diag),
+            1.05,
+            Color::rgba(176, 236, 255, 182),
+        );
+        ctx.draw_line(
+            Point::new(fx - diag, fy + diag),
+            Point::new(fx + diag, fy - diag),
+            1.05,
+            Color::rgba(255, 192, 240, 182),
+        );
+    } else {
+        if (0.24..0.54).contains(&alt_t) {
+            let corona_spikes: usize = 12;
+            for idx in 0..corona_spikes {
+                let ang: f32 = (idx as f32 / corona_spikes as f32) * TAU - anim_time * 0.09;
+                let len: f32 =
+                    disc_r * (1.42 + (anim_time * 1.8 + idx as f32 * 1.1).sin().abs() * 0.28);
+                ctx.draw_line(
+                    Point::new(
+                        sun_x + ang.cos() * disc_r * 0.94,
+                        sun_y + ang.sin() * disc_r * 0.94,
+                    ),
+                    Point::new(sun_x + ang.cos() * len, sun_y + ang.sin() * len),
+                    2.0,
+                    Color::rgba(255, 218, 122, 96),
+                );
+            }
+        }
+        draw_radial_glow(
+            ctx,
+            icons,
+            sun_pt,
+            disc_r * 1.85,
+            Color::rgba(255, 236, 174, 212),
+        );
+        ctx.fill_circle(sun_pt, disc_r * 0.68, Color::rgba(255, 252, 234, 246));
+    }
+    let horizon_y: f32 = if is_title {
+        vp_h * 0.59
+    } else {
+        stage_top + stage_h * 0.65
+    };
+    let m_h: f32 = if is_title {
+        vp_h * 0.25
+    } else {
+        stage_h * 0.25
+    };
+    let far_rgb: (f32, f32, f32) = lerp_rgb(mid_rgb, (22.0, 24.0, 44.0), 0.50);
+    let far_col: Color = Color::rgb(
+        far_rgb.0.clamp(0.0, 255.0) as u8,
+        far_rgb.1.clamp(0.0, 255.0) as u8,
+        far_rgb.2.clamp(0.0, 255.0) as u8,
+    );
+    let far_rim: Color = Color::rgba(sr, sg, sb, 98);
+    let far_olympus_y: f32 = if is_title {
+        mtn_peak.get_y() + vp_h * 0.14
+    } else {
+        (sun_y + disc_r * 1.55).max(horizon_y - m_h * 0.66)
+    };
+    let far_plat: f32 = (half_s * 0.045).clamp(10.0, 26.0);
+    let title_citadel_x: f32 = focal_x + half_s * 0.36;
+    let title_citadel_y: f32 = vp_h * 0.27;
+    let far_pts: [Point; 14] = if is_title {
+        [
+            Point::new(-24.0, horizon_y - m_h * 0.24),
+            Point::new(focal_x - half_s * 0.92, horizon_y - m_h * 0.68),
+            Point::new(focal_x - half_s * 0.72, horizon_y - m_h * 0.96),
+            Point::new(focal_x - half_s * 0.54, horizon_y - m_h * 0.56),
+            Point::new(focal_x - half_s * 0.34, horizon_y - m_h * 0.22),
+            Point::new(focal_x - half_s * 0.14, horizon_y - m_h * 0.38),
+            Point::new(focal_x, far_olympus_y + m_h * 0.26),
+            Point::new(focal_x + half_s * 0.20, horizon_y - m_h * 0.42),
+            Point::new(title_citadel_x - far_plat * 1.15, title_citadel_y),
+            Point::new(title_citadel_x + far_plat * 1.15, title_citadel_y),
+            Point::new(focal_x + half_s * 0.62, horizon_y - m_h * 0.56),
+            Point::new(focal_x + half_s * 0.80, horizon_y - m_h * 0.88),
+            Point::new(focal_x + half_s * 0.96, horizon_y - m_h * 0.52),
+            Point::new(vp_w + 24.0, horizon_y - m_h * 0.22),
+        ]
+    } else {
+        [
+            Point::new(-24.0, horizon_y - m_h * 0.24),
+            Point::new(focal_x - half_s * 0.92, horizon_y - m_h * 0.66),
+            Point::new(focal_x - half_s * 0.72, horizon_y - m_h * 0.94),
+            Point::new(focal_x - half_s * 0.54, horizon_y - m_h * 0.56),
+            Point::new(focal_x - half_s * 0.36, horizon_y - m_h * 0.22),
+            Point::new(focal_x - half_s * 0.16, horizon_y - m_h * 0.42),
+            Point::new(focal_x - far_plat, far_olympus_y),
+            Point::new(focal_x + far_plat, far_olympus_y),
+            Point::new(focal_x + half_s * 0.18, horizon_y - m_h * 0.44),
+            Point::new(focal_x + half_s * 0.38, horizon_y - m_h * 0.24),
+            Point::new(focal_x + half_s * 0.58, horizon_y - m_h * 0.62),
+            Point::new(focal_x + half_s * 0.78, horizon_y - m_h * 0.96),
+            Point::new(focal_x + half_s * 0.96, horizon_y - m_h * 0.58),
+            Point::new(vp_w + 24.0, horizon_y - m_h * 0.26),
+        ]
+    };
+    draw_ridge_range(ctx, &far_pts, vp_h, far_col, far_rim, 1.25);
+    if is_title {
+        draw_greek_temple_silhouette(
+            ctx,
+            Point::new(title_citadel_x, title_citadel_y + 2.0),
+            (vp_w * 0.042).clamp(36.0, 58.0),
+            far_col,
+            Color::rgba(255, 236, 166, 224),
+        );
+    }
+    let far_cloud_cnt: usize = match quality {
+        GraphicsQuality::High => 5,
+        GraphicsQuality::Medium => 3,
+        GraphicsQuality::Low => 2,
+    };
+    let far_cloud_tint: Color = Color::rgba(
+        ((mid_rgb.0 * 0.44 + sun_rgb.0 * 0.56) as u8).max(88),
+        ((mid_rgb.1 * 0.44 + sun_rgb.1 * 0.56) as u8).max(82),
+        ((mid_rgb.2 * 0.52 + sun_rgb.2 * 0.48) as u8).max(96),
+        if alt_t >= 0.40 { 138 } else { 88 },
+    );
+    let cloud_span: f32 = half_s * 2.4 + 220.0;
+    let cloud_origin_x: f32 = focal_x - half_s * 1.2 - 110.0;
+    for c_idx in 0..far_cloud_cnt {
+        let speed: f32 = 5.0 + (c_idx % 3) as f32 * 2.2;
+        let cx: f32 = cloud_origin_x
+            + ((anim_time * speed + c_idx as f32 * (cloud_span / far_cloud_cnt as f32))
+                % cloud_span);
+        let cy: f32 = horizon_y - m_h * (0.28 - (c_idx % 2) as f32 * 0.24);
+        let cw: f32 = (half_s * 0.46).clamp(115.0, 290.0);
+        let ch: f32 = cw * 0.46;
+        draw_painterly_cloud(
+            ctx,
+            icons,
+            c_idx as u32,
+            Point::new(cx, cy),
+            (cw, ch),
+            far_cloud_tint,
+        );
+    }
+    if (0.44..0.82).contains(&alt_t) {
+        let eagle_cnt: usize = match quality {
+            GraphicsQuality::High => 4,
+            GraphicsQuality::Medium => 3,
+            GraphicsQuality::Low => 1,
+        };
+        let eagle_col: Color = Color::rgba(22, 28, 48, 224);
+        let e_span: f32 = half_s * 2.2 + 80.0;
+        let e_origin: f32 = focal_x - half_s * 1.1 - 40.0;
+        for idx in 0..eagle_cnt {
+            let fidx: f32 = idx as f32;
+            let ex: f32 = e_origin
+                + ((anim_time * (22.0 + fidx * 7.5) + fidx * (e_span / eagle_cnt as f32)) % e_span);
+            let ey: f32 = stage_top
+                + stage_h * (0.22 + (idx % 3) as f32 * 0.09)
+                + (anim_time * 0.95 + fidx * 2.1).sin() * 10.0;
+            let span: f32 = (ref_dim * 0.036).clamp(13.0, 22.0);
+            draw_soaring_eagle(
+                ctx,
+                Point::new(ex, ey),
+                span,
+                anim_time * (3.6 + fidx * 0.4) + fidx * 1.9,
+                eagle_col,
             );
         }
     }
-    let (mtn_peak, mtn_left_base, mtn_right_base): (Point, Point, Point) =
-        backdrop_mountain_vertices(vp_w, vp_h);
-    ctx.fill_triangle(
-        mtn_peak,
-        mtn_left_base,
-        Point::new(peak_x, vp_h),
-        Color::rgba(14, 17, 29, 244),
+    let mid_rgb_fill: (f32, f32, f32) = lerp_rgb(mid_rgb, (14.0, 17.0, 32.0), 0.72);
+    let mid_col: Color = Color::rgb(
+        mid_rgb_fill.0.clamp(0.0, 255.0) as u8,
+        mid_rgb_fill.1.clamp(0.0, 255.0) as u8,
+        mid_rgb_fill.2.clamp(0.0, 255.0) as u8,
     );
-    ctx.fill_triangle(
-        mtn_peak,
-        Point::new(peak_x, vp_h),
-        mtn_right_base,
-        Color::rgba(28, 32, 48, 244),
+    let mid_rim: Color = Color::rgba(sr, sg, sb, 148);
+    let acrop_l_x: f32 = focal_x - half_s * 0.58;
+    let acrop_r_x: f32 = focal_x + half_s * 0.59;
+    let acrop_l_y: f32 = horizon_y + m_h * 0.02;
+    let acrop_r_y: f32 = horizon_y - m_h * 0.04;
+    let plat_w: f32 = (half_s * 0.14).clamp(28.0, 74.0);
+    let mid_pts: [Point; 15] = [
+        Point::new(-24.0, horizon_y + m_h * 0.34),
+        Point::new(focal_x - half_s * 0.92, horizon_y + m_h * 0.14),
+        Point::new(acrop_l_x - plat_w, acrop_l_y),
+        Point::new(acrop_l_x + plat_w, acrop_l_y),
+        Point::new(focal_x - half_s * 0.32, horizon_y + m_h * 0.36),
+        Point::new(focal_x - half_s * 0.16, horizon_y + m_h * 0.24),
+        Point::new(focal_x, horizon_y + m_h * 0.46),
+        Point::new(focal_x + half_s * 0.17, horizon_y + m_h * 0.28),
+        Point::new(focal_x + half_s * 0.33, horizon_y + m_h * 0.38),
+        Point::new(acrop_r_x - plat_w, acrop_r_y),
+        Point::new(acrop_r_x + plat_w, acrop_r_y),
+        Point::new(focal_x + half_s * 0.84, horizon_y + m_h * 0.12),
+        Point::new(focal_x + half_s * 0.98, horizon_y + m_h * 0.24),
+        Point::new(vp_w + 10.0, horizon_y + m_h * 0.34),
+        Point::new(vp_w + 24.0, horizon_y + m_h * 0.36),
+    ];
+    draw_ridge_range(ctx, &mid_pts, vp_h, mid_col, mid_rim, 1.45);
+    let temple_rim: Color = Color::rgba(sr, sg, sb, 208);
+    let temple_w: f32 = (half_s * 0.15).clamp(38.0, 92.0);
+    draw_greek_temple_silhouette(
+        ctx,
+        Point::new(acrop_l_x, acrop_l_y + 1.5),
+        temple_w,
+        mid_col,
+        temple_rim,
     );
-    ctx.draw_line(
-        mtn_left_base,
-        mtn_peak,
-        2.2,
-        Color::rgba(sr, sg, sb, if in_flow { 210 } else { 145 }),
+    draw_marble_ruin_silhouette(
+        ctx,
+        Point::new(acrop_r_x, acrop_r_y + 1.5),
+        (temple_w / 78.0).clamp(0.58, 1.22),
+        mid_col,
+        temple_rim,
     );
-    ctx.draw_line(
-        mtn_peak,
-        mtn_right_base,
-        1.8,
-        Color::rgba(255, 232, 158, if in_flow { 168 } else { 105 }),
-    );
-    let trail_start: Point = Point::new(vp_w * 0.30, vp_h * 0.90);
-    let trail_peak: Point = Point::new(peak_x, peak_y + 12.0);
-    ctx.draw_line(trail_start, trail_peak, 2.0, Color::rgba(255, 214, 102, 52));
-    for gate in [0.25_f32, 0.50, 0.75, 1.0] {
-        let gx: f32 = trail_start.get_x() + (trail_peak.get_x() - trail_start.get_x()) * gate;
-        let gy: f32 = trail_start.get_y() + (trail_peak.get_y() - trail_start.get_y()) * gate;
-        let reached: bool = alt_t >= gate;
-        if reached {
-            let flame_r: f32 = 7.5 + (anim_time * 6.0 + gate * 9.0).sin().abs() * 3.0;
-            ctx.fill_circle(Point::new(gx, gy), flame_r, Color::rgba(255, 198, 72, 115));
-        }
-        draw_diamond_stud(
+    if alt_t < 0.36 {
+        let lava_k: f32 = (1.0 - alt_t / 0.36).clamp(0.0, 1.0);
+        let lava_pulse: f32 = (0.5 + (anim_time * 2.5).sin() * 0.5) * lava_k;
+        draw_radial_glow(
             ctx,
-            Point::new(gx, gy),
-            if gate >= 0.99 { 5.8 } else { 3.8 },
-            if reached {
-                Color::rgba(255, 242, 162, 248)
-            } else {
-                Color::rgba(255, 214, 112, 92)
-            },
+            icons,
+            Point::new(focal_x - half_s * 0.36, horizon_y + m_h * 0.12),
+            half_s * 0.54,
+            Color::rgba(255, 92, 28, (lava_k * 124.0) as u8),
         );
+        draw_radial_glow(
+            ctx,
+            icons,
+            Point::new(focal_x + half_s * 0.32, horizon_y - m_h * 0.18),
+            half_s * 0.42,
+            Color::rgba(255, 108, 36, (lava_k * 96.0) as u8),
+        );
+        let river_l: [Point; 5] = [
+            Point::new(focal_x - half_s * 0.72, horizon_y - m_h * 0.72),
+            Point::new(focal_x - half_s * 0.64, horizon_y - m_h * 0.32),
+            Point::new(focal_x - half_s * 0.74, acrop_l_y + 12.0),
+            Point::new(focal_x - half_s * 0.52, horizon_y + m_h * 0.34),
+            Point::new(focal_x - half_s * 0.64, horizon_y + m_h * 0.64),
+        ];
+        let river_r: [Point; 5] = [
+            Point::new(focal_x - half_s * 0.38, acrop_l_y + 6.0),
+            Point::new(focal_x - half_s * 0.30, horizon_y + m_h * 0.24),
+            Point::new(focal_x - half_s * 0.40, horizon_y + m_h * 0.48),
+            Point::new(focal_x - half_s * 0.26, horizon_y + m_h * 0.70),
+            Point::new(focal_x - half_s * 0.34, vp_h + 6.0),
+        ];
+        let river_far_r: [Point; 4] = [
+            Point::new(focal_x + half_s * 0.74, horizon_y - m_h * 0.78),
+            Point::new(focal_x + half_s * 0.64, horizon_y - m_h * 0.44),
+            Point::new(focal_x + half_s * 0.70, acrop_r_y + 8.0),
+            Point::new(focal_x + half_s * 0.54, horizon_y + m_h * 0.24),
+        ];
+        draw_volcanic_magma_river(ctx, &river_l, 4.6 * lava_k.max(0.65), lava_pulse);
+        draw_volcanic_magma_river(ctx, &river_r, 4.2 * lava_k.max(0.60), lava_pulse);
+        draw_volcanic_magma_river(ctx, &river_far_r, 4.0 * lava_k.max(0.60), lava_pulse);
     }
-    if alt_t > 0.01 {
-        let cur_x: f32 = trail_start.get_x() + (trail_peak.get_x() - trail_start.get_x()) * alt_t;
-        let cur_y: f32 = trail_start.get_y() + (trail_peak.get_y() - trail_start.get_y()) * alt_t;
-        ctx.draw_line(
-            trail_start,
-            Point::new(cur_x, cur_y),
-            3.2,
-            Color::rgba(sr, sg, sb, 205),
-        );
-        ctx.fill_circle(Point::new(cur_x, cur_y), 8.5, Color::rgba(sr, sg, sb, 115));
-        ctx.fill_circle(
-            Point::new(cur_x, cur_y),
-            3.8,
-            Color::rgba(255, 252, 232, 250),
+    if (0.22..0.56).contains(&alt_t) || weather == WeatherKind::SolarGale {
+        let dust_k: f32 = if weather == WeatherKind::SolarGale {
+            0.9
+        } else {
+            (1.0 - ((alt_t - 0.38).abs() / 0.18)).clamp(0.0, 1.0)
+        };
+        let streak_cnt: usize = match quality {
+            GraphicsQuality::High => 8,
+            GraphicsQuality::Medium => 5,
+            GraphicsQuality::Low => 3,
+        };
+        let d_span: f32 = half_s * 2.4 + 180.0;
+        let d_origin: f32 = focal_x - half_s * 1.2 - 90.0;
+        for idx in 0..streak_cnt {
+            let fidx: f32 = idx as f32;
+            let sx: f32 =
+                d_origin + ((anim_time * (76.0 + (idx % 3) as f32 * 28.0) + fidx * 163.0) % d_span);
+            let sy: f32 = stage_top + stage_h * (0.28 + (idx % 5) as f32 * 0.12);
+            let len: f32 = 72.0 + (idx % 4) as f32 * 28.0;
+            ctx.draw_line(
+                Point::new(sx, sy),
+                Point::new(sx + len, sy - len * 0.16),
+                1.6,
+                Color::rgba(255, 182, 98, (dust_k * 44.0) as u8),
+            );
+        }
+    }
+    let fg_rgb_fill: (f32, f32, f32) = lerp_rgb(mid_rgb, (10.0, 13.0, 24.0), 0.88);
+    let fg_col: Color = Color::rgb(
+        fg_rgb_fill.0.clamp(0.0, 255.0) as u8,
+        fg_rgb_fill.1.clamp(0.0, 255.0) as u8,
+        fg_rgb_fill.2.clamp(0.0, 255.0) as u8,
+    );
+    let fg_rim: Color = Color::rgba(sr, sg, sb, 96);
+    let fg_pts: [Point; 9] = [
+        Point::new(-24.0, horizon_y + m_h * 0.72),
+        Point::new(focal_x - half_s * 0.86, horizon_y + m_h * 0.56),
+        Point::new(focal_x - half_s * 0.52, horizon_y + m_h * 0.82),
+        Point::new(focal_x - half_s * 0.22, horizon_y + m_h * 1.06),
+        Point::new(focal_x, horizon_y + m_h * 1.18),
+        Point::new(focal_x + half_s * 0.24, horizon_y + m_h * 1.02),
+        Point::new(focal_x + half_s * 0.58, horizon_y + m_h * 0.78),
+        Point::new(focal_x + half_s * 0.88, horizon_y + m_h * 0.54),
+        Point::new(vp_w + 24.0, horizon_y + m_h * 0.70),
+    ];
+    draw_ridge_range(ctx, &fg_pts, vp_h, fg_col, fg_rim, 1.1);
+    let fg_cloud_cnt: usize = match quality {
+        GraphicsQuality::High => 4,
+        GraphicsQuality::Medium => 3,
+        GraphicsQuality::Low => 2,
+    };
+    let fg_cloud_alpha: u8 = if alt_t >= 0.36 {
+        (74.0 + ((alt_t - 0.36) / 0.64).clamp(0.0, 1.0) * 68.0) as u8
+    } else {
+        52
+    };
+    let fg_cloud_tint: Color = Color::rgba(
+        ((mid_rgb.0 * 0.44 + sun_rgb.0 * 0.56) as u8).max(76),
+        ((mid_rgb.1 * 0.44 + sun_rgb.1 * 0.56) as u8).max(72),
+        ((mid_rgb.2 * 0.52 + sun_rgb.2 * 0.48) as u8).max(86),
+        fg_cloud_alpha,
+    );
+    for c_idx in 0..fg_cloud_cnt {
+        let speed: f32 = 9.0 + (c_idx % 3) as f32 * 3.8;
+        let cx: f32 = cloud_origin_x
+            + ((anim_time * speed + c_idx as f32 * (cloud_span / fg_cloud_cnt as f32))
+                % cloud_span);
+        let cy: f32 = horizon_y + m_h * (0.58 + (c_idx % 2) as f32 * 0.22);
+        let cw: f32 = (half_s * 0.52).clamp(130.0, 340.0);
+        let ch: f32 = cw * 0.44;
+        draw_painterly_cloud(
+            ctx,
+            icons,
+            (c_idx + 1) as u32,
+            Point::new(cx, cy),
+            (cw, ch),
+            fg_cloud_tint,
         );
     }
     let mote_count: usize = match quality {
         GraphicsQuality::High => 22,
-        GraphicsQuality::Medium => 12,
-        GraphicsQuality::Low => 6,
+        GraphicsQuality::Medium => 14,
+        GraphicsQuality::Low => 8,
     };
-    let is_ember_zone: bool = alt_t < 0.45 || weather == WeatherKind::AshStorm;
+    let is_ember_zone: bool = alt_t < 0.42 || weather == WeatherKind::AshStorm;
     for idx in 0..mote_count {
         let fidx: f32 = idx as f32;
-        let mx: f32 = ((fidx * 173.1 + anim_time * (22.0 + (idx % 4) as f32 * 9.0)) % vp_w)
-            .clamp(4.0, (vp_w - 4.0).max(5.0));
-        let my: f32 = (vp_h
-            - ((fidx * 117.7 + anim_time * (36.0 + (idx % 3) as f32 * 18.0)) % vp_h))
-            .clamp(4.0, (vp_h - 4.0).max(5.0));
-        let alpha: u8 = (70.0 + (anim_time * 3.2 + fidx).sin().abs() * 145.0) as u8;
+        let mx: f32 = star_min_x
+            + ((fidx * 167.1 + anim_time * (20.0 + (idx % 4) as f32 * 8.0)) % star_span_x);
+        let my: f32 = stage_top
+            + (stage_h
+                - ((fidx * 97.7 + anim_time * (32.0 + (idx % 3) as f32 * 14.0))
+                    % stage_h.max(60.0)));
+        let alpha: u8 = (76.0 + (anim_time * 3.4 + fidx).sin().abs() * 148.0) as u8;
         let col: Color = if is_ember_zone {
-            Color::rgba(255, 132, 56, alpha)
+            if idx % 3 == 0 {
+                Color::rgba(255, 212, 108, alpha)
+            } else {
+                Color::rgba(255, 118, 48, alpha)
+            }
+        } else if is_eclipse {
+            Color::rgba(218, 198, 255, alpha)
         } else {
-            Color::rgba(255, 232, 138, alpha)
+            Color::rgba(255, 236, 148, alpha)
         };
-        ctx.fill_circle(Point::new(mx, my), 1.6 + (idx % 2) as f32 * 0.9, col);
+        let m_rad: f32 = 1.35 + (idx % 3) as f32 * 0.55;
+        ctx.fill_circle(Point::new(mx, my), m_rad, col);
+        if is_ember_zone && idx % 2 == 0 {
+            ctx.draw_line(
+                Point::new(mx, my),
+                Point::new(mx - 3.5, my + 5.5),
+                1.0,
+                Color::rgba(255, 118, 48, alpha / 2),
+            );
+        }
     }
 }
 
-/// Draws the animated heroic Sisyphus silhouette leaning into the sculpted boulder along the mountain slope.
+/// Draws a sculpted tapered anatomical limb segment connecting `p0` (radius `r0`) to `p1` (radius `r1`).
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Point` - Segment start joint coordinate.
+/// - `Point` - Segment end joint coordinate.
+/// - `f32` - Half-width at start joint.
+/// - `f32` - Half-width at end joint.
+/// - `Color` - Limb fill color.
+fn draw_tapered_limb(
+    ctx: &mut GameRenderContext<'_>,
+    p0: Point,
+    p1: Point,
+    r0: f32,
+    r1: f32,
+    color: Color,
+) {
+    let dx: f32 = p1.get_x() - p0.get_x();
+    let dy: f32 = p1.get_y() - p0.get_y();
+    let len: f32 = dx.hypot(dy).max(1e-4);
+    let px: f32 = -dy / len;
+    let py: f32 = dx / len;
+    let a0: Point = Point::new(p0.get_x() + px * r0, p0.get_y() + py * r0);
+    let b0: Point = Point::new(p0.get_x() - px * r0, p0.get_y() - py * r0);
+    let a1: Point = Point::new(p1.get_x() + px * r1, p1.get_y() + py * r1);
+    let b1: Point = Point::new(p1.get_x() - px * r1, p1.get_y() - py * r1);
+    ctx.fill_triangle(a0, a1, b1, color);
+    ctx.fill_triangle(a0, b1, b0, color);
+    ctx.fill_circle(p0, r0, color);
+    ctx.fill_circle(p1, r1, color);
+}
+
+/// Draws the expressive, articulated classical-sculpture athletic Sisyphus figure leaning dynamically into the sculpted boulder with flowing multi-segment crimson/gold cloak and glowing rim-light contour.
 ///
 /// # Arguments
 ///
@@ -1110,7 +1867,7 @@ pub(crate) fn draw_backdrop(
 /// - `Point` - Center of the boulder on the ramp.
 /// - `f32` - Boulder radius in logical pixels.
 /// - `f32` - Slope incline angle in radians.
-/// - `&StoneVisual` - Live boulder and animation parameters.
+/// - `&StoneVisual` - Live boulder, exertion, and animation parameters.
 fn draw_sisyphus_figure(
     ctx: &mut GameRenderContext<'_>,
     center: Point,
@@ -1122,135 +1879,621 @@ fn draw_sisyphus_figure(
     let ty: f32 = -slope_rad.sin();
     let nx: f32 = -slope_rad.sin();
     let ny: f32 = -slope_rad.cos();
-    let scale: f32 = (rad / 58.0).clamp(0.62, 1.38);
-    let foot_dist: f32 = rad * 1.72;
+    let scale: f32 = (rad / 56.0).clamp(0.58, 1.38);
+    let steep_t: f32 = ((vis.get_slope_deg() - 18.0) / 20.0).clamp(0.0, 1.0);
+    let foot_dist: f32 = rad * (1.56 - steep_t * 0.18);
     let ground_cx: f32 = center.get_x() - nx * (rad * 0.94);
     let ground_cy: f32 = center.get_y() - ny * (rad * 0.94);
     let base_x: f32 = ground_cx - tx * foot_dist;
     let base_y: f32 = ground_cy - ty * foot_dist;
-    let stride_wave: f32 = vis.get_stride_anim().sin();
-    let brace_crouch: f32 = if vis.get_rollback_active() { 0.80 } else { 1.0 };
-    let hip_x: f32 = base_x + tx * (10.0 * scale) + nx * (28.0 * scale * brace_crouch);
-    let hip_y: f32 = base_y + ty * (10.0 * scale) + ny * (28.0 * scale * brace_crouch);
-    let shoulder_x: f32 = hip_x + tx * (24.0 * scale) + nx * (20.0 * scale * brace_crouch);
-    let shoulder_y: f32 = hip_y + ty * (24.0 * scale) + ny * (20.0 * scale * brace_crouch);
-    let head_x: f32 = shoulder_x + tx * (9.0 * scale) + nx * (10.0 * scale);
-    let head_y: f32 = shoulder_y + ty * (9.0 * scale) + ny * (10.0 * scale);
-    let hand_x: f32 = center.get_x() - tx * (rad * 0.88) + nx * (rad * 0.14);
-    let hand_y: f32 = center.get_y() - ty * (rad * 0.88) + ny * (rad * 0.14);
-    let front_foot_x: f32 = base_x + tx * ((16.0 + stride_wave * 9.0) * scale);
-    let front_foot_y: f32 = base_y + ty * ((16.0 + stride_wave * 9.0) * scale);
-    let back_foot_x: f32 = base_x - tx * ((16.0 + stride_wave * 8.0) * scale);
-    let back_foot_y: f32 = base_y - ty * ((16.0 + stride_wave * 8.0) * scale);
-    let flutter: f32 =
-        (vis.get_anim_time() * if vis.get_in_surge() { 15.0 } else { 7.5 }).sin() * (10.0 * scale);
-    let cape_tip_a: Point = Point::new(
-        shoulder_x - tx * (46.0 * scale) + nx * (7.0 * scale + flutter),
-        shoulder_y - ty * (46.0 * scale) + ny * (7.0 * scale + flutter),
-    );
-    let cape_tip_b: Point = Point::new(
-        hip_x - tx * (38.0 * scale) - nx * (6.0 * scale - flutter * 0.7),
-        hip_y - ty * (38.0 * scale) - ny * (6.0 * scale - flutter * 0.7),
-    );
-    let cape_col: Color = if vis.get_rollback_active() {
-        Color::rgba(236, 66, 54, 240)
-    } else if vis.get_in_surge() {
-        Color::rgba(255, 206, 72, 246)
-    } else if vis.get_in_flow() {
-        Color::rgba(232, 132, 44, 238)
+    let stride_s: f32 = vis.get_stride_anim().sin();
+    let stride_c: f32 = vis.get_stride_anim().cos();
+    let exert: f32 = (vis.get_kick() * 0.62
+        + if vis.get_in_surge() { 0.40 } else { 0.0 }
+        + ((vis.get_slope_deg() - 18.0) / 22.0).clamp(0.0, 0.42))
+    .clamp(0.0, 1.0);
+    let brace_crouch: f32 = if vis.get_rollback_active() {
+        0.78
     } else {
-        Color::rgba(196, 52, 44, 236)
+        1.0 - exert * 0.11
     };
-    ctx.fill_triangle(
-        Point::new(shoulder_x, shoulder_y),
-        cape_tip_a,
-        cape_tip_b,
-        cape_col,
+    let lunge: f32 = vis.get_kick() * 4.4 * scale;
+    let bob: f32 = stride_c.abs() * 2.2 * scale;
+    let hip: Point = Point::new(
+        base_x
+            + tx * ((10.5 + exert * 4.5) * scale + lunge * 0.35)
+            + nx * (28.5 * scale * brace_crouch + bob),
+        base_y
+            + ty * ((10.5 + exert * 4.5) * scale + lunge * 0.35)
+            + ny * (28.5 * scale * brace_crouch + bob),
     );
-    ctx.draw_line(
-        Point::new(shoulder_x, shoulder_y),
-        cape_tip_a,
-        1.8,
-        Color::rgba(255, 232, 146, 224),
+    let waist: Point = Point::new(
+        hip.get_x() + tx * (10.5 * scale) + nx * (9.5 * scale * brace_crouch),
+        hip.get_y() + ty * (10.5 * scale) + ny * (9.5 * scale * brace_crouch),
     );
-    let body_col: Color = Color::rgba(26, 20, 30, 255);
+    let shoulder: Point = Point::new(
+        hip.get_x()
+            + tx * ((24.5 + exert * 5.8) * scale + lunge * 0.6)
+            + nx * ((22.0 - exert * 2.0) * scale * brace_crouch),
+        hip.get_y()
+            + ty * ((24.5 + exert * 5.8) * scale + lunge * 0.6)
+            + ny * ((22.0 - exert * 2.0) * scale * brace_crouch),
+    );
+    let chest_front: Point = Point::new(
+        shoulder.get_x() + tx * (5.2 * scale) - nx * (8.4 * scale),
+        shoulder.get_y() + ty * (5.2 * scale) - ny * (8.4 * scale),
+    );
+    let neck: Point = Point::new(
+        shoulder.get_x() + tx * (5.0 * scale) + nx * (5.0 * scale),
+        shoulder.get_y() + ty * (5.0 * scale) + ny * (5.0 * scale),
+    );
+    let head: Point = Point::new(
+        neck.get_x() + tx * (4.6 * scale) + nx * (5.4 * scale),
+        neck.get_y() + ty * (4.6 * scale) + ny * (5.4 * scale),
+    );
+    let hand_near: Point = Point::new(
+        center.get_x() - tx * (rad * 0.92) + nx * (rad * 0.03),
+        center.get_y() - ty * (rad * 0.92) + ny * (rad * 0.03),
+    );
+    let hand_far: Point = Point::new(
+        center.get_x() - tx * (rad * 0.91) - nx * (rad * 0.14),
+        center.get_y() - ty * (rad * 0.91) - ny * (rad * 0.14),
+    );
+    let elbow_bend: f32 = (6.8 - vis.get_kick() * 3.2) * scale;
+    let elbow_near: Point = Point::new(
+        (shoulder.get_x() + hand_near.get_x()) * 0.5 - nx * elbow_bend,
+        (shoulder.get_y() + hand_near.get_y()) * 0.5 - ny * elbow_bend,
+    );
+    let elbow_far: Point = Point::new(
+        (shoulder.get_x() + hand_far.get_x()) * 0.5 - nx * (elbow_bend * 1.15) + tx * (2.5 * scale),
+        (shoulder.get_y() + hand_far.get_y()) * 0.5 - ny * (elbow_bend * 1.15) + ty * (2.5 * scale),
+    );
+    let f_stride: f32 = (14.5 + stride_s * 7.8) * scale;
+    let b_stride: f32 = (-13.0 - stride_s * 6.8) * scale;
+    let sole_lift: f32 = 2.0 * scale;
+    let foot_front: Point = Point::new(
+        base_x + tx * f_stride + nx * sole_lift,
+        base_y + ty * f_stride + ny * sole_lift,
+    );
+    let foot_back: Point = Point::new(
+        base_x + tx * b_stride + nx * sole_lift,
+        base_y + ty * b_stride + ny * sole_lift,
+    );
+    let knee_front: Point = Point::new(
+        (hip.get_x() + foot_front.get_x()) * 0.5
+            + tx * ((10.5 + stride_c.max(0.0) * 3.2) * scale)
+            + nx * (4.6 * scale),
+        (hip.get_y() + foot_front.get_y()) * 0.5
+            + ty * ((10.5 + stride_c.max(0.0) * 3.2) * scale)
+            + ny * (4.6 * scale),
+    );
+    let knee_back: Point = Point::new(
+        (hip.get_x() + foot_back.get_x()) * 0.5
+            + tx * ((6.5 - stride_c.min(0.0) * 2.8) * scale)
+            + nx * (3.8 * scale),
+        (hip.get_y() + foot_back.get_y()) * 0.5
+            + ty * ((6.5 - stride_c.min(0.0) * 2.8) * scale)
+            + ny * (3.8 * scale),
+    );
     let rim_col: Color = if vis.get_rollback_active() {
-        Color::rgba(255, 118, 96, 250)
-    } else if vis.get_in_surge() || vis.get_in_flow() {
-        Color::rgba(255, 236, 152, 250)
+        Color::rgba(255, 118, 96, 245)
+    } else if vis.get_in_surge() {
+        Color::rgba(164, 242, 255, 248)
+    } else if vis.get_in_flow() {
+        Color::rgba(255, 238, 166, 242)
     } else {
-        Color::rgba(255, 212, 128, 242)
+        Color::rgba(246, 212, 148, 224)
     };
-    let limb_w: f32 = (7.4 * scale).max(4.4);
+    let skin_far: Color = Color::rgba(102, 64, 48, 255);
+    let skin_main: Color = Color::rgba(154, 98, 68, 255);
+    let skin_hi: Color = Color::rgba(218, 162, 112, 255);
+    let tunic_lit: Color = Color::rgba(236, 224, 198, 255);
+    let tunic_shade: Color = Color::rgba(176, 158, 130, 255);
+    let hair_col: Color = Color::rgba(36, 24, 22, 255);
+    let sandal_dark: Color = Color::rgba(72, 44, 28, 255);
+    let sandal_strap: Color = Color::rgba(222, 182, 102, 244);
     ctx.draw_line(
-        Point::new(hip_x, hip_y),
-        Point::new(back_foot_x, back_foot_y),
-        limb_w + 2.6,
-        rim_col,
+        Point::new(
+            foot_back.get_x() - tx * 4.5 * scale,
+            foot_back.get_y() - ty * 4.5 * scale,
+        ),
+        Point::new(
+            foot_front.get_x() + tx * 8.5 * scale,
+            foot_front.get_y() + ty * 8.5 * scale,
+        ),
+        4.6 * scale,
+        Color::rgba(2, 4, 10, 156),
+    );
+    let wind_freq: f32 = if vis.get_in_surge() {
+        14.0
+    } else if vis.get_rollback_active() {
+        12.0
+    } else {
+        6.8
+    };
+    let cloak_segs: usize = 6;
+    let cloak_len: f32 = (54.0 + exert * 14.0) * scale;
+    let clasp_pt: Point = Point::new(
+        shoulder.get_x() - tx * (1.2 * scale) + nx * (4.6 * scale),
+        shoulder.get_y() - ty * (1.2 * scale) + ny * (4.6 * scale),
+    );
+    let cloak_base_l: Point = Point::new(
+        waist.get_x() - tx * (4.0 * scale) + nx * (2.5 * scale),
+        waist.get_y() - ty * (4.0 * scale) + ny * (2.5 * scale),
+    );
+    let mut upper_pts: [Point; 7] = [clasp_pt; 7];
+    let mut lower_pts: [Point; 7] = [cloak_base_l; 7];
+    for idx in 1..=cloak_segs {
+        let u: f32 = idx as f32 / cloak_segs as f32;
+        let wave1: f32 = (vis.get_anim_time() * wind_freq - u * 4.2).sin() * (8.5 * u * scale);
+        let wave2: f32 =
+            (vis.get_anim_time() * wind_freq * 1.6 - u * 6.8).cos() * (3.2 * u * scale);
+        let lift: f32 = (5.0 * u + wave1 + wave2) * if vis.get_in_surge() { 1.18 } else { 1.0 };
+        let drop_w: f32 = (17.5 - u * 6.2) * scale;
+        let ux: f32 = clasp_pt.get_x() - tx * (cloak_len * u) + nx * lift;
+        let uy: f32 = clasp_pt.get_y() - ty * (cloak_len * u) + ny * lift;
+        upper_pts[idx] = Point::new(ux, uy);
+        lower_pts[idx] = Point::new(
+            ux - nx * drop_w + tx * (2.8 * u * scale),
+            uy - ny * drop_w + ty * (2.8 * u * scale),
+        );
+    }
+    let cloak_inner: Color = if vis.get_rollback_active() {
+        Color::rgba(148, 24, 24, 248)
+    } else if vis.get_in_surge() {
+        Color::rgba(186, 110, 22, 248)
+    } else {
+        Color::rgba(128, 24, 28, 248)
+    };
+    let cloak_main: Color = if vis.get_rollback_active() {
+        Color::rgba(232, 54, 46, 252)
+    } else if vis.get_in_surge() {
+        Color::rgba(255, 198, 66, 252)
+    } else if vis.get_in_flow() {
+        Color::rgba(228, 86, 42, 252)
+    } else {
+        Color::rgba(198, 44, 42, 252)
+    };
+    let cloak_trim: Color = if vis.get_in_surge() {
+        Color::rgba(216, 248, 255, 250)
+    } else {
+        Color::rgba(255, 226, 134, 248)
+    };
+    for idx in 0..cloak_segs {
+        let u0: Point = upper_pts[idx];
+        let u1: Point = upper_pts[idx + 1];
+        let l0: Point = lower_pts[idx];
+        let l1: Point = lower_pts[idx + 1];
+        let m0: Point = Point::new(
+            (u0.get_x() + l0.get_x()) * 0.5,
+            (u0.get_y() + l0.get_y()) * 0.5,
+        );
+        let m1: Point = Point::new(
+            (u1.get_x() + l1.get_x()) * 0.5,
+            (u1.get_y() + l1.get_y()) * 0.5,
+        );
+        ctx.fill_triangle(m0, m1, l1, cloak_inner);
+        ctx.fill_triangle(m0, l1, l0, cloak_inner);
+        ctx.fill_triangle(u0, u1, m1, cloak_main);
+        ctx.fill_triangle(u0, m1, m0, cloak_main);
+        ctx.draw_line(u0, u1, 2.0, cloak_trim);
+        ctx.draw_line(l0, l1, 1.3, Color::rgba(255, 212, 118, 192));
+    }
+    draw_tapered_limb(ctx, hip, knee_back, 7.6 * scale, 5.4 * scale, skin_far);
+    draw_tapered_limb(
+        ctx,
+        knee_back,
+        foot_back,
+        5.2 * scale,
+        3.4 * scale,
+        skin_far,
+    );
+    draw_tapered_limb(ctx, shoulder, elbow_far, 5.4 * scale, 4.1 * scale, skin_far);
+    draw_tapered_limb(ctx, elbow_far, hand_far, 4.0 * scale, 3.2 * scale, skin_far);
+    let sh_top: Point = Point::new(
+        shoulder.get_x() + nx * 7.8 * scale - tx * 2.4 * scale,
+        shoulder.get_y() + ny * 7.8 * scale - ty * 2.4 * scale,
+    );
+    let hip_top: Point = Point::new(
+        hip.get_x() + nx * 6.8 * scale - tx * 3.0 * scale,
+        hip.get_y() + ny * 6.8 * scale - ty * 3.0 * scale,
+    );
+    let hip_bot: Point = Point::new(
+        hip.get_x() - nx * 6.2 * scale + tx * 3.2 * scale,
+        hip.get_y() - ny * 6.2 * scale + ty * 3.2 * scale,
+    );
+    let skirt_back: Point = Point::new(
+        hip.get_x() - tx * 5.6 * scale - nx * 5.2 * scale,
+        hip.get_y() - ty * 5.6 * scale - ny * 5.2 * scale,
+    );
+    let skirt_front: Point = Point::new(
+        hip.get_x() + tx * 7.4 * scale - nx * 5.2 * scale,
+        hip.get_y() + ty * 7.4 * scale - ny * 5.2 * scale,
+    );
+    ctx.fill_triangle(sh_top, chest_front, hip_bot, tunic_shade);
+    ctx.fill_triangle(sh_top, hip_bot, hip_top, tunic_lit);
+    ctx.fill_triangle(hip_top, hip_bot, skirt_front, tunic_lit);
+    ctx.fill_triangle(hip_top, skirt_front, skirt_back, tunic_shade);
+    ctx.draw_line(
+        skirt_back,
+        skirt_front,
+        1.3 * scale,
+        Color::rgba(226, 188, 108, 220),
     );
     ctx.draw_line(
-        Point::new(hip_x, hip_y),
-        Point::new(front_foot_x, front_foot_y),
-        limb_w * 1.08 + 2.6,
-        rim_col,
+        Point::new(
+            waist.get_x() + nx * 6.4 * scale,
+            waist.get_y() + ny * 6.4 * scale,
+        ),
+        Point::new(
+            waist.get_x() - nx * 5.8 * scale,
+            waist.get_y() - ny * 5.8 * scale,
+        ),
+        3.4 * scale,
+        Color::rgba(198, 46, 42, 248),
     );
     ctx.draw_line(
-        Point::new(hip_x, hip_y),
-        Point::new(shoulder_x, shoulder_y),
-        limb_w * 1.55 + 3.0,
-        rim_col,
+        Point::new(
+            waist.get_x() + nx * 6.0 * scale,
+            waist.get_y() + ny * 6.0 * scale,
+        ),
+        Point::new(
+            waist.get_x() - nx * 5.4 * scale,
+            waist.get_y() - ny * 5.4 * scale,
+        ),
+        1.4 * scale,
+        Color::rgba(255, 224, 118, 250),
     );
-    ctx.draw_line(
-        Point::new(shoulder_x, shoulder_y),
-        Point::new(hand_x, hand_y),
-        limb_w * 0.94 + 2.6,
-        rim_col,
-    );
-    ctx.draw_line(
-        Point::new(hip_x, hip_y),
-        Point::new(back_foot_x, back_foot_y),
-        limb_w,
-        body_col,
-    );
-    ctx.draw_line(
-        Point::new(hip_x, hip_y),
-        Point::new(front_foot_x, front_foot_y),
-        limb_w * 1.08,
-        body_col,
-    );
-    ctx.draw_line(
-        Point::new(hip_x, hip_y),
-        Point::new(shoulder_x, shoulder_y),
-        limb_w * 1.55,
-        body_col,
-    );
-    ctx.draw_line(
-        Point::new(shoulder_x, shoulder_y),
-        Point::new(hand_x, hand_y),
-        limb_w * 0.94,
-        body_col,
-    );
-    ctx.fill_circle(Point::new(head_x, head_y), 10.6 * scale, rim_col);
-    ctx.fill_circle(Point::new(head_x, head_y), 8.8 * scale, body_col);
-    ctx.fill_circle(
-        Point::new(head_x + nx * 2.2, head_y + ny * 2.2),
+    draw_tapered_limb(ctx, hip, knee_front, 8.0 * scale, 5.6 * scale, skin_main);
+    draw_tapered_limb(
+        ctx,
+        knee_front,
+        foot_front,
+        5.4 * scale,
         3.6 * scale,
-        rim_col,
+        skin_main,
+    );
+    ctx.draw_line(
+        Point::new(
+            hip.get_x() + nx * 4.0 * scale,
+            hip.get_y() + ny * 4.0 * scale,
+        ),
+        Point::new(
+            knee_front.get_x() + nx * 3.0 * scale,
+            knee_front.get_y() + ny * 3.0 * scale,
+        ),
+        2.0 * scale,
+        skin_hi,
+    );
+    ctx.draw_line(
+        Point::new(
+            knee_front.get_x() + tx * 2.2 * scale,
+            knee_front.get_y() + ty * 2.2 * scale,
+        ),
+        Point::new(
+            foot_front.get_x() + tx * 1.8 * scale,
+            foot_front.get_y() + ty * 1.8 * scale,
+        ),
+        1.6 * scale,
+        skin_hi,
+    );
+    draw_tapered_limb(
+        ctx,
+        shoulder,
+        elbow_near,
+        6.2 * scale,
+        4.6 * scale,
+        skin_main,
+    );
+    draw_tapered_limb(
+        ctx,
+        elbow_near,
+        hand_near,
+        4.5 * scale,
+        3.5 * scale,
+        skin_main,
+    );
+    ctx.draw_line(
+        Point::new(
+            shoulder.get_x() + nx * 3.6 * scale,
+            shoulder.get_y() + ny * 3.6 * scale,
+        ),
+        Point::new(
+            elbow_near.get_x() + nx * 2.8 * scale,
+            elbow_near.get_y() + ny * 2.8 * scale,
+        ),
+        1.8 * scale,
+        skin_hi,
+    );
+    ctx.draw_line(
+        Point::new(
+            elbow_near.get_x() + nx * 2.4 * scale,
+            elbow_near.get_y() + ny * 2.4 * scale,
+        ),
+        Point::new(
+            hand_near.get_x() + nx * 2.0 * scale,
+            hand_near.get_y() + ny * 2.0 * scale,
+        ),
+        1.5 * scale,
+        skin_hi,
+    );
+    ctx.fill_circle(clasp_pt, 3.2 * scale, Color::rgba(255, 224, 114, 255));
+    ctx.draw_line(hip_top, sh_top, 1.8 * scale, rim_col);
+    draw_tapered_limb(ctx, shoulder, neck, 5.2 * scale, 4.4 * scale, skin_main);
+    ctx.fill_circle(head, 8.2 * scale, skin_main);
+    ctx.fill_triangle(
+        Point::new(
+            head.get_x() + tx * 5.2 * scale + nx * 1.6 * scale,
+            head.get_y() + ty * 5.2 * scale + ny * 1.6 * scale,
+        ),
+        Point::new(
+            head.get_x() + tx * 9.8 * scale - nx * 0.8 * scale,
+            head.get_y() + ty * 9.8 * scale - ny * 0.8 * scale,
+        ),
+        Point::new(
+            head.get_x() + tx * 4.2 * scale - nx * 5.4 * scale,
+            head.get_y() + ty * 4.2 * scale - ny * 5.4 * scale,
+        ),
+        skin_hi,
     );
     ctx.fill_circle(
-        Point::new(front_foot_x, front_foot_y),
-        3.2 * scale,
-        Color::rgba(255, 224, 132, 192),
+        Point::new(
+            head.get_x() - tx * 2.2 * scale + nx * 2.6 * scale,
+            head.get_y() - ty * 2.2 * scale + ny * 2.6 * scale,
+        ),
+        6.8 * scale,
+        hair_col,
     );
+    let band_a: Point = Point::new(
+        head.get_x() + tx * 5.4 * scale + nx * 3.8 * scale,
+        head.get_y() + ty * 5.4 * scale + ny * 3.8 * scale,
+    );
+    let band_b: Point = Point::new(
+        head.get_x() - tx * 6.2 * scale + nx * 2.0 * scale,
+        head.get_y() - ty * 6.2 * scale + ny * 2.0 * scale,
+    );
+    ctx.draw_line(band_a, band_b, 2.0 * scale, Color::rgba(255, 224, 114, 248));
+    let rib_wave: f32 = (vis.get_anim_time() * (wind_freq + 2.2)).sin() * 2.8 * scale;
+    let rib_mid: Point = Point::new(
+        band_b.get_x() - tx * 5.5 * scale - nx * (1.0 * scale - rib_wave * 0.4),
+        band_b.get_y() - ty * 5.5 * scale - ny * (1.0 * scale - rib_wave * 0.4),
+    );
+    let rib_tip: Point = Point::new(
+        rib_mid.get_x() - tx * 5.2 * scale - nx * (1.8 * scale - rib_wave * 0.6),
+        rib_mid.get_y() - ty * 5.2 * scale - ny * (1.8 * scale - rib_wave * 0.6),
+    );
+    ctx.draw_line(band_b, rib_mid, 1.4 * scale, Color::rgba(242, 188, 86, 222));
+    ctx.draw_line(
+        rib_mid,
+        rib_tip,
+        1.0 * scale,
+        Color::rgba(222, 112, 62, 196),
+    );
+    let front_toe: Point = Point::new(
+        foot_front.get_x() + tx * 8.2 * scale - nx * 0.8 * scale,
+        foot_front.get_y() + ty * 8.2 * scale - ny * 0.8 * scale,
+    );
+    let back_toe: Point = Point::new(
+        foot_back.get_x() + tx * 7.4 * scale - nx * 0.8 * scale,
+        foot_back.get_y() + ty * 7.4 * scale - ny * 0.8 * scale,
+    );
+    ctx.draw_line(
+        Point::new(
+            foot_front.get_x() - tx * 2.4 * scale,
+            foot_front.get_y() - ty * 2.4 * scale,
+        ),
+        front_toe,
+        3.4 * scale,
+        sandal_dark,
+    );
+    ctx.draw_line(foot_front, front_toe, 1.3 * scale, sandal_strap);
+    ctx.draw_line(
+        Point::new(
+            foot_back.get_x() - tx * 2.0 * scale,
+            foot_back.get_y() - ty * 2.0 * scale,
+        ),
+        back_toe,
+        3.0 * scale,
+        sandal_dark,
+    );
+    ctx.draw_line(foot_back, back_toe, 1.2 * scale, sandal_strap);
 }
 
-/// Renders the monumental inclined mountain slope ramp, sculpted runic boulder, animated Sisyphus figure, and Stride Rhythm timing astrolabe.
+/// Renders one 3D-foreshortened carved ancient Greek runic glyph (`Ω`, `Σ`, `Δ`, `Φ`, `Ψ`, `Λ`) on the rolling boulder surface.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `usize` - Glyph index `0..6`.
+/// - `Point` - Projected glyph center on the boulder hemisphere.
+/// - `(f32, f32)` - `(horizontal_scale, vertical_scale)` incorporating spherical foreshortening.
+/// - `f32` - Stroke thickness.
+/// - `Color` - Luminous rune glow color.
+fn draw_boulder_rune_glyph(
+    ctx: &mut GameRenderContext<'_>,
+    glyph_idx: usize,
+    center: Point,
+    scale_xy: (f32, f32),
+    width: f32,
+    color: Color,
+) {
+    let cx: f32 = center.get_x();
+    let cy: f32 = center.get_y();
+    let sx: f32 = scale_xy.0;
+    let sy: f32 = scale_xy.1;
+    match glyph_idx % 6 {
+        0 => {
+            ctx.draw_line(
+                Point::new(cx - 0.90 * sx, cy + 0.80 * sy),
+                Point::new(cx - 0.35 * sx, cy + 0.80 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx + 0.35 * sx, cy + 0.80 * sy),
+                Point::new(cx + 0.90 * sx, cy + 0.80 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.35 * sx, cy + 0.80 * sy),
+                Point::new(cx - 0.78 * sx, cy + 0.05 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.78 * sx, cy + 0.05 * sy),
+                Point::new(cx - 0.45 * sx, cy - 0.78 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.45 * sx, cy - 0.78 * sy),
+                Point::new(cx + 0.45 * sx, cy - 0.78 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx + 0.45 * sx, cy - 0.78 * sy),
+                Point::new(cx + 0.78 * sx, cy + 0.05 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx + 0.78 * sx, cy + 0.05 * sy),
+                Point::new(cx + 0.35 * sx, cy + 0.80 * sy),
+                width,
+                color,
+            );
+        }
+        1 => {
+            ctx.draw_line(
+                Point::new(cx + 0.75 * sx, cy - 0.82 * sy),
+                Point::new(cx - 0.75 * sx, cy - 0.82 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.75 * sx, cy - 0.82 * sy),
+                Point::new(cx + 0.20 * sx, cy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx + 0.20 * sx, cy),
+                Point::new(cx - 0.75 * sx, cy + 0.82 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.75 * sx, cy + 0.82 * sy),
+                Point::new(cx + 0.75 * sx, cy + 0.82 * sy),
+                width,
+                color,
+            );
+        }
+        2 => {
+            ctx.draw_line(
+                Point::new(cx, cy - 0.88 * sy),
+                Point::new(cx - 0.82 * sx, cy + 0.82 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx, cy - 0.88 * sy),
+                Point::new(cx + 0.82 * sx, cy + 0.82 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.82 * sx, cy + 0.82 * sy),
+                Point::new(cx + 0.82 * sx, cy + 0.82 * sy),
+                width,
+                color,
+            );
+        }
+        3 => {
+            ctx.draw_line(
+                Point::new(cx, cy - 0.92 * sy),
+                Point::new(cx, cy + 0.92 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.72 * sx, cy),
+                Point::new(cx, cy - 0.58 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx, cy - 0.58 * sy),
+                Point::new(cx + 0.72 * sx, cy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx + 0.72 * sx, cy),
+                Point::new(cx, cy + 0.58 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx, cy + 0.58 * sy),
+                Point::new(cx - 0.72 * sx, cy),
+                width,
+                color,
+            );
+        }
+        4 => {
+            ctx.draw_line(
+                Point::new(cx, cy - 0.88 * sy),
+                Point::new(cx, cy + 0.88 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.76 * sx, cy - 0.62 * sy),
+                Point::new(cx - 0.56 * sx, cy + 0.10 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx - 0.56 * sx, cy + 0.10 * sy),
+                Point::new(cx + 0.56 * sx, cy + 0.10 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx + 0.56 * sx, cy + 0.10 * sy),
+                Point::new(cx + 0.76 * sx, cy - 0.62 * sy),
+                width,
+                color,
+            );
+        }
+        _ => {
+            ctx.draw_line(
+                Point::new(cx, cy - 0.88 * sy),
+                Point::new(cx - 0.78 * sx, cy + 0.84 * sy),
+                width,
+                color,
+            );
+            ctx.draw_line(
+                Point::new(cx, cy - 0.88 * sy),
+                Point::new(cx + 0.78 * sx, cy + 0.84 * sy),
+                width,
+                color,
+            );
+        }
+    }
+}
+
+/// Renders the monumental carved stone slope ramp, rotating normal-mapped runic boulder with live Greek runes, contact shadow, trailing momentum arcs, animated Sisyphus figure, and celestial Stride Rhythm astrolabe.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
 /// - `Rect` - Arena bounds rectangle.
-/// - `&IconAtlas` - Pre-baked art atlas supplying sculpted zone boulders.
+/// - `&IconAtlas` - Pre-baked art atlas supplying rotating sculpted zone boulder sheets.
 /// - `StoneVisual` - Live boulder, slope, Sisyphus, and rhythm parameters.
 fn draw_slope_diorama(
     ctx: &mut GameRenderContext<'_>,
@@ -1265,91 +2508,68 @@ fn draw_slope_diorama(
     let ty: f32 = -slope_rad.sin();
     let nx: f32 = -slope_rad.sin();
     let ny: f32 = -slope_rad.cos();
+    let roll_bob: f32 = (vis.get_boulder_rot() * 3.0).sin() * 1.15;
+    let draw_center: Point = Point::new(
+        center.get_x() + nx * roll_bob,
+        center.get_y() + ny * roll_bob,
+    );
+    let cx: f32 = draw_center.get_x();
+    let cy: f32 = draw_center.get_y();
     let contact_x: f32 = center.get_x() - nx * (rad * 0.94);
     let contact_y: f32 = center.get_y() - ny * (rad * 0.94);
-    let span: f32 = (arena.get_width() * 0.72).max(180.0);
-    let p_low: Point = Point::new(contact_x - tx * span, contact_y - ty * span);
-    let p_high: Point = Point::new(contact_x + tx * span, contact_y + ty * span);
-    let floor_y: f32 = arena.bottom() - 8.0;
-    let p_low_base: Point = Point::new(p_low.get_x().max(arena.get_x() + 4.0), floor_y);
-    let p_high_base: Point = Point::new(p_high.get_x().min(arena.right() - 4.0), floor_y);
-    let clamped_low: Point = Point::new(
-        p_low
-            .get_x()
-            .clamp(arena.get_x() + 4.0, arena.right() - 4.0),
-        p_low.get_y().clamp(arena.get_y() + 42.0, floor_y),
-    );
-    let clamped_high: Point = Point::new(
-        p_high
-            .get_x()
-            .clamp(arena.get_x() + 4.0, arena.right() - 4.0),
-        p_high.get_y().clamp(arena.get_y() + 42.0, floor_y),
-    );
-    let slope_fill: Color = match vis.get_zone() {
-        MountainZone::TartarusFoothills => Color::rgba(26, 15, 18, 208),
-        MountainZone::ScorchedRidge => Color::rgba(32, 22, 20, 208),
-        MountainZone::CloudSpire => Color::rgba(28, 34, 52, 204),
-        MountainZone::OlympusThreshold => Color::rgba(18, 14, 34, 214),
-    };
-    ctx.fill_triangle(clamped_low, clamped_high, p_high_base, slope_fill);
-    ctx.fill_triangle(clamped_low, p_high_base, p_low_base, slope_fill);
+    let floor_y: f32 = arena.bottom();
     let accent: Color = if vis.get_rollback_active() {
         Color::rgba(255, 72, 62, 248)
     } else if vis.get_in_surge() {
-        Color::rgba(255, 226, 98, 250)
+        Color::rgba(148, 236, 255, 252)
+    } else if vis.get_in_flow() {
+        Color::rgba(255, 224, 98, 250)
     } else {
         vis.get_zone().accent_color()
     };
-    ctx.draw_line(
-        Point::new(clamped_low.get_x(), clamped_low.get_y() + 14.0),
-        Point::new(clamped_high.get_x(), clamped_high.get_y() + 14.0),
-        1.2,
-        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 58),
-    );
-    ctx.draw_line(
-        Point::new(clamped_low.get_x(), clamped_low.get_y() + 34.0),
-        Point::new(clamped_high.get_x(), clamped_high.get_y() + 34.0),
-        1.0,
-        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 34),
-    );
-    ctx.draw_line(
-        clamped_low,
-        clamped_high,
-        3.4,
-        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 228),
-    );
-    for step_idx in 0..7 {
-        let f: f32 = (step_idx as f32 + 0.5) / 7.0;
-        let sx: f32 = clamped_low.get_x() + (clamped_high.get_x() - clamped_low.get_x()) * f;
-        let sy: f32 = clamped_low.get_y() + (clamped_high.get_y() - clamped_low.get_y()) * f;
-        ctx.draw_line(
-            Point::new(sx, sy + 2.0),
-            Point::new(sx - nx * 18.0, (sy - ny * 18.0).min(floor_y)),
-            1.4,
-            Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 92),
-        );
-    }
-    ctx.fill_circle(
-        Point::new(contact_x, contact_y + 2.0),
-        rad * 0.44,
-        Color::rgba(4, 5, 10, 152),
-    );
-    let cx: f32 = center.get_x();
-    let cy: f32 = center.get_y();
     let danger: bool = vis.get_risk_pct() > 7.5 || vis.get_rollback_active();
     let aura_col: Color = if danger {
-        Color::rgba(255, 78, 62, 58)
+        Color::rgba(255, 76, 60, 128)
     } else if vis.get_in_surge() {
-        Color::rgba(255, 224, 92, 74)
+        Color::rgba(132, 228, 255, 138)
     } else if vis.get_in_flow() {
-        Color::rgba(255, 210, 82, 48)
+        Color::rgba(255, 214, 84, 112)
     } else {
-        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 34)
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 84)
     };
-    ctx.fill_circle(center, rad * 1.44, aura_col);
+    draw_radial_glow(ctx, icons, draw_center, rad * 1.78, aura_col);
+    if vis.get_in_surge() {
+        let segs: usize = 72;
+        let surge_r: f32 = rad * 1.38 + (vis.get_anim_time() * 4.5).sin() * 1.8;
+        let surge_inner_r: f32 = rad * 1.31;
+        for w_idx in 0..segs {
+            let f0: f32 = w_idx as f32 / segs as f32;
+            let f1: f32 = (w_idx + 1) as f32 / segs as f32;
+            let a0: f32 = f0 * TAU + vis.get_anim_time() * 1.4;
+            let a1: f32 = f1 * TAU + vis.get_anim_time() * 1.4;
+            ctx.draw_line(
+                Point::new(cx + a0.cos() * surge_r, cy + a0.sin() * surge_r),
+                Point::new(cx + a1.cos() * surge_r, cy + a1.sin() * surge_r),
+                2.2,
+                Color::rgba(136, 232, 255, 168),
+            );
+            ctx.draw_line(
+                Point::new(cx + a0.cos() * surge_inner_r, cy + a0.sin() * surge_inner_r),
+                Point::new(cx + a1.cos() * surge_inner_r, cy + a1.sin() * surge_inner_r),
+                1.2,
+                Color::rgba(255, 232, 134, 152),
+            );
+        }
+        for spark_i in 0..6_usize {
+            let ang: f32 = (spark_i as f32 / 6.0) * TAU + vis.get_anim_time() * 2.6;
+            let spt: Point = Point::new(cx + ang.cos() * surge_r, cy + ang.sin() * surge_r);
+            draw_diamond_stud(ctx, spt, 3.4, Color::rgba(224, 250, 255, 236));
+        }
+    }
     if vis.get_show_rhythm_guide() {
         let ring_r: f32 = rad * 1.24;
-        let segs: usize = 40;
+        let outer_r: f32 = ring_r + 6.0;
+        let segs: usize = 72;
         let half_w: f32 = if vis.get_wide_rhythm() { 0.22 } else { 0.15 };
         for s in 0..segs {
             let f0: f32 = s as f32 / segs as f32;
@@ -1357,29 +2577,84 @@ fn draw_slope_diorama(
             let a0: f32 = f0 * TAU - TAU * 0.25;
             let a1: f32 = f1 * TAU - TAU * 0.25;
             let in_sweet: bool = ((f0 + f1) * 0.5 - 0.5).abs() <= half_w;
-            let seg_col: Color = if in_sweet {
-                Color::rgba(255, 226, 98, 236)
-            } else {
-                Color::rgba(176, 202, 236, 46)
-            };
+            ctx.draw_line(
+                Point::new(cx + a0.cos() * outer_r, cy + a0.sin() * outer_r),
+                Point::new(cx + a1.cos() * outer_r, cy + a1.sin() * outer_r),
+                0.9,
+                if in_sweet {
+                    Color::rgba(255, 224, 108, 128)
+                } else {
+                    Color::rgba(182, 206, 236, 36)
+                },
+            );
+            if in_sweet {
+                ctx.draw_line(
+                    Point::new(cx + a0.cos() * ring_r, cy + a0.sin() * ring_r),
+                    Point::new(cx + a1.cos() * ring_r, cy + a1.sin() * ring_r),
+                    6.2,
+                    Color::rgba(255, 212, 76, 52),
+                );
+            }
             ctx.draw_line(
                 Point::new(cx + a0.cos() * ring_r, cy + a0.sin() * ring_r),
                 Point::new(cx + a1.cos() * ring_r, cy + a1.sin() * ring_r),
-                if in_sweet { 3.6 } else { 1.2 },
-                seg_col,
+                if in_sweet { 3.2 } else { 1.15 },
+                if in_sweet {
+                    Color::rgba(255, 232, 114, 236)
+                } else {
+                    Color::rgba(176, 202, 236, 52)
+                },
             );
         }
-        let cursor_ang: f32 = vis.get_stride_phase() * TAU - TAU * 0.25;
+        for tick in 0..24_usize {
+            let ang: f32 = (tick as f32 / 24.0) * TAU - TAU * 0.25;
+            let is_cardinal: bool = tick % 6 == 0;
+            let r_in: f32 = if is_cardinal {
+                ring_r - 3.5
+            } else {
+                ring_r + 1.0
+            };
+            let r_out: f32 = if is_cardinal { outer_r + 2.8 } else { outer_r };
+            ctx.draw_line(
+                Point::new(cx + ang.cos() * r_in, cy + ang.sin() * r_in),
+                Point::new(cx + ang.cos() * r_out, cy + ang.sin() * r_out),
+                if is_cardinal { 1.35 } else { 0.8 },
+                if is_cardinal {
+                    Color::rgba(255, 228, 134, 172)
+                } else {
+                    Color::rgba(204, 220, 242, 70)
+                },
+            );
+        }
+        let cursor_phase: f32 = vis.get_stride_phase();
+        let in_sweet_now: bool = (cursor_phase - 0.5).abs() <= half_w;
+        for tail_idx in 1..=5_usize {
+            let t0: f32 = (cursor_phase - (tail_idx - 1) as f32 * 0.016).rem_euclid(1.0);
+            let t1: f32 = (cursor_phase - tail_idx as f32 * 0.016).rem_euclid(1.0);
+            let a0: f32 = t0 * TAU - TAU * 0.25;
+            let a1: f32 = t1 * TAU - TAU * 0.25;
+            let fade: u8 = ((6 - tail_idx) as f32 * 34.0) as u8;
+            ctx.draw_line(
+                Point::new(cx + a0.cos() * ring_r, cy + a0.sin() * ring_r),
+                Point::new(cx + a1.cos() * ring_r, cy + a1.sin() * ring_r),
+                (4.6 - tail_idx as f32 * 0.65).max(1.1),
+                if in_sweet_now {
+                    Color::rgba(255, 232, 114, fade)
+                } else {
+                    Color::rgba(148, 218, 255, fade)
+                },
+            );
+        }
+        let cursor_ang: f32 = cursor_phase * TAU - TAU * 0.25;
         let cursor_pt: Point = Point::new(
             cx + cursor_ang.cos() * ring_r,
             cy + cursor_ang.sin() * ring_r,
         );
-        let in_sweet_now: bool = (vis.get_stride_phase() - 0.5).abs() <= half_w;
         ctx.fill_circle(
             cursor_pt,
-            if in_sweet_now { 9.5 } else { 6.2 },
+            if in_sweet_now { 10.5 } else { 6.2 },
             if in_sweet_now {
-                Color::rgba(255, 224, 96, 148)
+                Color::rgba(255, 224, 96, 152)
             } else {
                 Color::rgba(148, 212, 255, 92)
             },
@@ -1388,30 +2663,257 @@ fn draw_slope_diorama(
             ctx,
             cursor_pt,
             if in_sweet_now { 5.4 } else { 3.6 },
-            Color::rgba(255, 252, 234, 252),
+            Color::rgba(255, 252, 234, 255),
         );
     }
-    let squash_x: f32 = 1.0 + vis.get_kick() * 0.11;
-    let squash_y: f32 = 1.0 - vis.get_kick() * 0.08;
-    let draw_w: f32 = rad * 2.16 * squash_x;
-    let draw_h: f32 = rad * 2.16 * squash_y;
-    ctx.draw_image(
-        Rect::new(cx - draw_w * 0.5, cy - draw_h * 0.5, draw_w, draw_h),
-        icons.boulder(vis.get_zone()),
+    let clip_box: Rect = Rect::new(
+        arena.get_x(),
+        arena.get_y() + 8.0,
+        arena.get_width().max(20.0),
+        (floor_y - (arena.get_y() + 8.0)).max(20.0),
     );
-    let rot: f32 = vis.get_boulder_rot();
-    let stud_col: Color = if danger {
-        Color::rgba(255, 118, 92, 220)
-    } else if vis.get_in_surge() || vis.get_in_flow() {
-        Color::rgba(255, 244, 178, 235)
-    } else {
-        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 195)
+    let (clamped_low, clamped_high): (Point, Point) =
+        clip_slope_segment(Point::new(contact_x, contact_y), (tx, ty), clip_box);
+    let p_low_base: Point = Point::new(clamped_low.get_x(), floor_y);
+    let p_high_base: Point = Point::new(clamped_high.get_x(), floor_y);
+    let slope_fill: Color = match vis.get_zone() {
+        MountainZone::TartarusFoothills => Color::rgb(24, 14, 18),
+        MountainZone::ScorchedRidge => Color::rgb(32, 22, 20),
+        MountainZone::CloudSpire => Color::rgb(24, 32, 50),
+        MountainZone::OlympusThreshold => Color::rgb(17, 13, 34),
     };
-    for idx in 0..6 {
-        let a: f32 = rot + (idx as f32 / 6.0) * TAU;
-        let (sa, ca): (f32, f32) = a.sin_cos();
-        let p_rim: Point = Point::new(cx + ca * rad * 0.80, cy + sa * rad * 0.80);
-        draw_diamond_stud(ctx, p_rim, if idx % 2 == 0 { 3.4 } else { 2.2 }, stud_col);
+    let slope_parapet: Color = match vis.get_zone() {
+        MountainZone::TartarusFoothills => Color::rgb(46, 24, 26),
+        MountainZone::ScorchedRidge => Color::rgb(58, 40, 32),
+        MountainZone::CloudSpire => Color::rgb(46, 56, 82),
+        MountainZone::OlympusThreshold => Color::rgb(34, 26, 62),
+    };
+    ctx.fill_triangle(clamped_low, clamped_high, p_high_base, slope_fill);
+    ctx.fill_triangle(clamped_low, p_high_base, p_low_base, slope_fill);
+    let rail_depth: f32 = 16.0;
+    let rail_low_b: Point = Point::new(
+        clamped_low.get_x() - nx * rail_depth,
+        (clamped_low.get_y() - ny * rail_depth).min(floor_y),
+    );
+    let rail_high_b: Point = Point::new(
+        clamped_high.get_x() - nx * rail_depth,
+        (clamped_high.get_y() - ny * rail_depth).min(floor_y),
+    );
+    ctx.fill_triangle(clamped_low, clamped_high, rail_high_b, slope_parapet);
+    ctx.fill_triangle(clamped_low, rail_high_b, rail_low_b, slope_parapet);
+    ctx.draw_line(
+        rail_low_b,
+        rail_high_b,
+        1.4,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 86),
+    );
+    ctx.draw_line(
+        Point::new(
+            clamped_low.get_x(),
+            (clamped_low.get_y() + 34.0).min(floor_y),
+        ),
+        Point::new(
+            clamped_high.get_x(),
+            (clamped_high.get_y() + 34.0).min(floor_y),
+        ),
+        1.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 42),
+    );
+    ctx.draw_line(
+        clamped_low,
+        clamped_high,
+        5.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 52),
+    );
+    ctx.draw_line(
+        clamped_low,
+        clamped_high,
+        3.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 236),
+    );
+    ctx.draw_line(
+        Point::new(
+            clamped_low.get_x() + nx * 1.4,
+            clamped_low.get_y() + ny * 1.4,
+        ),
+        Point::new(
+            clamped_high.get_x() + nx * 1.4,
+            clamped_high.get_y() + ny * 1.4,
+        ),
+        1.0,
+        Color::rgba(255, 248, 218, 174),
+    );
+    let blocks: usize = 10;
+    for step_idx in 0..blocks {
+        let f: f32 = (step_idx as f32 + 0.5) / blocks as f32;
+        let sx: f32 = clamped_low.get_x() + (clamped_high.get_x() - clamped_low.get_x()) * f;
+        let sy: f32 = clamped_low.get_y() + (clamped_high.get_y() - clamped_low.get_y()) * f;
+        let j_bot: Point = Point::new(sx - nx * rail_depth, (sy - ny * rail_depth).min(floor_y));
+        ctx.draw_line(
+            Point::new(sx, sy + 1.5),
+            j_bot,
+            1.4,
+            Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 102),
+        );
+        if step_idx % 2 == 0 {
+            let m_pt: Point = Point::new(
+                sx - nx * (rail_depth * 0.52),
+                (sy - ny * (rail_depth * 0.52)).min(floor_y),
+            );
+            draw_diamond_stud(
+                ctx,
+                m_pt,
+                2.1,
+                Color::rgba(
+                    255,
+                    232,
+                    152,
+                    if vis.get_in_flow() || vis.get_in_surge() {
+                        182
+                    } else {
+                        92
+                    },
+                ),
+            );
+        }
+    }
+    for (hw_f, thick_f, alpha) in [
+        (0.92_f32, 0.14_f32, 112_u8),
+        (0.68, 0.095, 178),
+        (0.42, 0.055, 232),
+    ] {
+        let sh_cx: f32 = contact_x - nx * (rad * 0.03);
+        let sh_cy: f32 = contact_y - ny * (rad * 0.03);
+        let p_left: Point = Point::new(sh_cx - tx * (rad * hw_f), sh_cy - ty * (rad * hw_f));
+        let p_right: Point = Point::new(
+            sh_cx + tx * (rad * hw_f * 0.88),
+            sh_cy + ty * (rad * hw_f * 0.88),
+        );
+        let p_top: Point = Point::new(
+            sh_cx + nx * (rad * thick_f * 0.65),
+            sh_cy + ny * (rad * thick_f * 0.65),
+        );
+        let p_bot: Point = Point::new(
+            sh_cx - nx * (rad * thick_f * 1.15),
+            sh_cy - ny * (rad * thick_f * 1.15),
+        );
+        let sh_col: Color = Color::rgba(2, 3, 8, alpha);
+        ctx.fill_triangle(p_left, p_top, p_right, sh_col);
+        ctx.fill_triangle(p_left, p_right, p_bot, sh_col);
+    }
+    let mom_strength: f32 = vis.get_momentum().clamp(0.0, 1.0);
+    if mom_strength > 0.25 || vis.get_in_flow() || vis.get_in_surge() {
+        let arc_cnt: usize = if vis.get_in_surge() { 3 } else { 2 };
+        let arc_col: Color = if vis.get_rollback_active() {
+            Color::rgba(255, 86, 68, 128)
+        } else if vis.get_in_surge() {
+            Color::rgba(146, 236, 255, 148)
+        } else {
+            Color::rgba(255, 224, 108, (64.0 + mom_strength * 68.0) as u8)
+        };
+        for a_idx in 0..arc_cnt {
+            let off_n: f32 = rad * (0.58 + a_idx as f32 * 0.24);
+            let trail_len: f32 = rad * (0.95 + mom_strength * 0.85 + a_idx as f32 * 0.18);
+            let p_start: Point = Point::new(
+                cx - tx * (rad * 0.55) + nx * off_n,
+                cy - ty * (rad * 0.55) + ny * off_n,
+            );
+            let p_mid: Point = Point::new(
+                p_start.get_x() - tx * (trail_len * 0.52)
+                    + nx * ((vis.get_anim_time() * 6.5 + a_idx as f32).sin() * 3.8),
+                p_start.get_y() - ty * (trail_len * 0.52)
+                    + ny * ((vis.get_anim_time() * 6.5 + a_idx as f32).sin() * 3.8),
+            );
+            let p_end: Point = Point::new(
+                p_start.get_x() - tx * trail_len,
+                p_start.get_y() - ty * trail_len,
+            );
+            ctx.draw_line(p_start, p_mid, 1.6, arc_col);
+            ctx.draw_line(
+                p_mid,
+                p_end,
+                0.9,
+                Color::rgba(
+                    arc_col.get_red(),
+                    arc_col.get_green(),
+                    arc_col.get_blue(),
+                    arc_col.get_alpha() / 2,
+                ),
+            );
+        }
+    }
+    let squash_x: f32 = 1.0 + vis.get_kick() * 0.10;
+    let squash_y: f32 = 1.0 - vis.get_kick() * 0.07;
+    let draw_w: f32 = rad * 2.14 * squash_x;
+    let draw_h: f32 = rad * 2.14 * squash_y;
+    let rot: f32 = vis.get_boulder_rot();
+    let frame_norm: f32 = (rot.rem_euclid(TAU) / TAU) * BOULDER_SHEET_FRAMES as f32;
+    let frame_idx: u32 = (frame_norm.floor() as u32) % BOULDER_SHEET_FRAMES as u32;
+    ctx.draw_sprite_frame(
+        icons.boulder_sheet(vis.get_zone()),
+        frame_idx,
+        Rect::new(cx - draw_w * 0.5, cy - draw_h * 0.5, draw_w, draw_h),
+        Color::rgba(255, 255, 255, 255),
+    );
+    let ignited_runes: usize =
+        if vis.get_in_surge() || vis.get_in_flow() || vis.get_rollback_active() {
+            6
+        } else {
+            (1 + (vis.get_combo() as usize / 3) + vis.get_relic_count()).min(6)
+        };
+    let rune_base_col: Color = if danger {
+        Color::rgba(255, 96, 78, 240)
+    } else if vis.get_in_surge() {
+        Color::rgba(148, 242, 255, 244)
+    } else if vis.get_in_flow() {
+        Color::rgba(255, 242, 162, 240)
+    } else {
+        Color::rgba(255, 214, 108, 218)
+    };
+    let rune_pulse: f32 = 0.80 + (vis.get_anim_time() * 4.5).sin().abs() * 0.20;
+    for idx in 0..6_usize {
+        let phi: f32 = rot + (idx as f32 / 6.0) * TAU;
+        let lat: f32 = ((idx as f32 * 1.45).sin()) * 0.28;
+        let cos_phi: f32 = phi.cos();
+        let sin_phi: f32 = phi.sin();
+        if cos_phi <= 0.16 {
+            continue;
+        }
+        let rx_local: f32 = sin_phi * rad * 0.72;
+        let ry_local: f32 = lat * rad * 0.74;
+        let gx: f32 = cx + rx_local * tx - ry_local * ty;
+        let gy: f32 = cy + rx_local * ty + ry_local * tx;
+        let lit_rune: bool = idx < ignited_runes;
+        let depth_fade: f32 = ((cos_phi - 0.16) / 0.84).clamp(0.0, 1.0);
+        let alpha: u8 = (depth_fade * rune_pulse * if lit_rune { 228.0 } else { 78.0 }) as u8;
+        let glyph_col: Color = Color::rgba(
+            rune_base_col.get_red(),
+            rune_base_col.get_green(),
+            rune_base_col.get_blue(),
+            alpha,
+        );
+        let g_scale_y: f32 = (rad * 0.155).clamp(4.8, 12.2);
+        let g_scale_x: f32 = g_scale_y * cos_phi.clamp(0.28, 1.0);
+        if lit_rune {
+            ctx.fill_circle(
+                Point::new(gx, gy),
+                g_scale_y * 1.02,
+                Color::rgba(
+                    rune_base_col.get_red(),
+                    rune_base_col.get_green(),
+                    rune_base_col.get_blue(),
+                    (alpha as f32 * 0.22) as u8,
+                ),
+            );
+        }
+        draw_boulder_rune_glyph(
+            ctx,
+            idx,
+            Point::new(gx, gy),
+            (g_scale_x, g_scale_y),
+            if lit_rune { 1.75 } else { 1.05 },
+            glyph_col,
+        );
     }
     draw_sisyphus_figure(ctx, center, rad, slope_rad, &vis);
 }
@@ -2121,9 +3623,9 @@ pub(crate) fn compute_ui_layout(
                 right_w,
                 (safe.bottom() - drawer_y).max(80.0),
             );
-            let orb_cx: f32 = center_panel.get_x() + arena_w * 0.56;
-            let orb_cy: f32 = center_panel.get_y() + body_h * 0.46;
-            let orb_radius: f32 = (body_h * 0.19).min(arena_w * 0.17).clamp(32.0, 52.0);
+            let orb_cx: f32 = center_panel.get_x() + arena_w * 0.57;
+            let orb_cy: f32 = center_panel.get_y() + body_h * 0.51;
+            let orb_radius: f32 = (body_h * 0.165).min(arena_w * 0.152).clamp(28.0, 44.0);
             let row_w: f32 = (arena_w - 20.0).max(150.0);
             let row_x: f32 = center_panel.get_x() + 10.0;
             let row_y: f32 = center_panel.bottom() - 44.0;
@@ -2402,7 +3904,7 @@ pub(crate) fn poll_ui_click(
     hit_test_ui_point(input.get_pointer_position(), vp, insets, state)
 }
 
-/// Renders the complete safe-area-bounded UI layer across desktop, mobile portrait, and mobile landscape modes.
+/// Renders the complete safe-area-bounded UI layer across desktop, mobile portrait, and mobile landscape modes with strict stage-clipped VFX and opaque outer matte framing.
 ///
 /// # Arguments
 ///
@@ -2411,12 +3913,14 @@ pub(crate) fn poll_ui_click(
 /// - `f32` - Viewport height in logical pixels.
 /// - `(f32, f32)` - Active screen-shake offset `(dx, dy)`.
 /// - `&HudView<'_>` - Live read-only game state snapshot.
+/// - `&VfxEngine` - Live VFX engine whose stage-bounded pass renders inside the playable arena behind HUD chrome.
 pub(crate) fn draw_hud_view(
     ctx: &mut GameRenderContext<'_>,
     vp_w: f32,
     vp_h: f32,
     shake: (f32, f32),
     view: &HudView<'_>,
+    vfx: &VfxEngine,
 ) {
     let ptr: Point = view.get_pointer();
     let safe: Rect = compute_safe_rect(vp_w, vp_h, view.get_safe_insets());
@@ -2428,15 +3932,50 @@ pub(crate) fn draw_hud_view(
     }
     let lay: UiLayout =
         compute_ui_layout(vp_w, vp_h, view.get_safe_insets(), view.get_mobile_tab());
+    let panel: Rect = lay.get_center_panel();
+    let hdr_h: f32 = if is_mobile { 64.0 } else { 72.0 };
+    let gauge_y: f32 = lay.get_surge_btn().get_y() - if is_mobile { 14.0 } else { 26.0 };
+    let dock_top: f32 = gauge_y - if is_mobile { 14.0 } else { 18.0 };
+    draw_center_stage(ctx, shake, &lay, view);
+    let stage_clip: Rect = Rect::new(
+        panel.get_x() + 4.0,
+        panel.get_y() + hdr_h,
+        (panel.get_width() - 8.0).max(24.0),
+        (dock_top - (panel.get_y() + hdr_h)).max(40.0),
+    );
+    vfx.render_stage(ctx, stage_clip);
+    let matte: Color = Color::rgb(10, 14, 24);
+    ctx.fill_rect(Rect::new(0.0, 0.0, vp_w, panel.get_y().max(0.0)), matte);
+    ctx.fill_rect(
+        Rect::new(0.0, panel.bottom(), vp_w, (vp_h - panel.bottom()).max(0.0)),
+        matte,
+    );
+    ctx.fill_rect(
+        Rect::new(
+            0.0,
+            panel.get_y(),
+            panel.get_x().max(0.0),
+            panel.get_height(),
+        ),
+        matte,
+    );
+    ctx.fill_rect(
+        Rect::new(
+            panel.right(),
+            panel.get_y(),
+            (vp_w - panel.right()).max(0.0),
+            panel.get_height(),
+        ),
+        matte,
+    );
+    draw_center_chrome(ctx, ptr, shake, &lay, view);
     draw_top_bar(ctx, ptr, &lay, view);
     match lay.get_mode() {
         LayoutMode::Desktop => {
             draw_left_panel(ctx, ptr, &lay, view);
-            draw_center_panel(ctx, ptr, shake, &lay, view);
             draw_right_panel(ctx, ptr, &lay, view);
         }
         LayoutMode::MobilePortrait | LayoutMode::MobileLandscape => {
-            draw_center_panel(ctx, ptr, shake, &lay, view);
             draw_mobile_drawer(ctx, ptr, &lay, view);
             draw_mobile_tab_dock(ctx, ptr, &lay, view);
         }
@@ -2444,40 +3983,94 @@ pub(crate) fn draw_hud_view(
     let school: School = view.get_prestige().get_school();
     let risk_pct: f64 = view.get_flow().collapse_risk(school) * 100.0;
     if view.get_flow().get_surge_secs() > 0.0 {
-        let pulse_a: u8 = (46.0 + (view.get_anim_time() * 9.0).sin().abs() * 58.0) as u8;
+        let pulse_a: u8 = (56.0 + (view.get_anim_time() * 9.5).sin().abs() * 68.0) as u8;
         ctx.stroke_rect(
             Rect::new(2.0, 2.0, vp_w - 4.0, vp_h - 4.0),
-            6.5,
+            7.5,
             Color::rgba(255, 214, 72, pulse_a),
         );
+        ctx.stroke_rect(
+            Rect::new(8.0, 8.0, vp_w - 16.0, vp_h - 16.0),
+            2.2,
+            Color::rgba(142, 236, 255, (pulse_a as f32 * 0.82) as u8),
+        );
     } else if view.get_flow().get_in_flow() {
-        let pulse_a: u8 = (24.0 + (view.get_anim_time() * 4.5).sin().abs() * 34.0) as u8;
+        let pulse_a: u8 = (26.0 + (view.get_anim_time() * 4.5).sin().abs() * 38.0) as u8;
         ctx.stroke_rect(
             Rect::new(2.0, 2.0, vp_w - 4.0, vp_h - 4.0),
-            4.5,
+            4.8,
             Color::rgba(255, 212, 78, pulse_a),
         );
     }
     if view.get_flow().get_rollback_active() || risk_pct > 5.0 {
-        let danger_a: u8 = if view.get_flow().get_rollback_active() {
-            (110.0 + (view.get_anim_time() * 14.0).sin().abs() * 88.0).clamp(0.0, 210.0) as u8
+        let is_rb: bool = view.get_flow().get_rollback_active();
+        let beat: f32 = (view.get_anim_time() * 14.0).sin().abs();
+        let danger_a: u8 = if is_rb {
+            (118.0 + beat * 94.0).clamp(0.0, 220.0) as u8
         } else {
             ((risk_pct as f32 * 4.5) + (view.get_anim_time() * 7.5).sin().abs() * 42.0)
                 .clamp(18.0, 128.0) as u8
         };
+        if is_rb {
+            let vig_col: Color = Color::rgba(52, 6, 12, (82.0 + beat * 54.0) as u8);
+            let vw: f32 = vp_w * 0.24;
+            let vh: f32 = vp_h * 0.24;
+            ctx.fill_triangle(
+                Point::new(0.0, 0.0),
+                Point::new(vw, 0.0),
+                Point::new(0.0, vh),
+                vig_col,
+            );
+            ctx.fill_triangle(
+                Point::new(vp_w, 0.0),
+                Point::new(vp_w - vw, 0.0),
+                Point::new(vp_w, vh),
+                vig_col,
+            );
+            ctx.fill_triangle(
+                Point::new(0.0, vp_h),
+                Point::new(vw, vp_h),
+                Point::new(0.0, vp_h - vh),
+                vig_col,
+            );
+            ctx.fill_triangle(
+                Point::new(vp_w, vp_h),
+                Point::new(vp_w - vw, vp_h),
+                Point::new(vp_w, vp_h - vh),
+                vig_col,
+            );
+            let crack_col: Color = Color::rgba(255, 84, 68, (150.0 + beat * 95.0) as u8);
+            let crack_core: Color = Color::rgba(255, 224, 152, (125.0 + beat * 85.0) as u8);
+            let reach: f32 = vp_w.min(vp_h) * 0.22;
+            let corners: [(f32, f32, f32, f32); 4] = [
+                (0.0, 0.0, 1.0, 1.0),
+                (vp_w, 0.0, -1.0, 1.0),
+                (0.0, vp_h, 1.0, -1.0),
+                (vp_w, vp_h, -1.0, -1.0),
+            ];
+            for (cx_0, cy_0, dx, dy) in corners {
+                let p0: Point = Point::new(cx_0, cy_0);
+                let p1: Point = Point::new(cx_0 + dx * reach * 0.38, cy_0 + dy * reach * 0.24);
+                let p2: Point = Point::new(cx_0 + dx * reach * 0.56, cy_0 + dy * reach * 0.54);
+                let p3: Point = Point::new(cx_0 + dx * reach * 0.92, cy_0 + dy * reach * 0.72);
+                let br: Point = Point::new(cx_0 + dx * reach * 0.30, cy_0 + dy * reach * 0.62);
+                ctx.draw_line(p0, p1, 3.0, crack_col);
+                ctx.draw_line(p1, p2, 2.2, crack_col);
+                ctx.draw_line(p2, p3, 1.5, crack_col);
+                ctx.draw_line(p1, br, 1.6, crack_col);
+                ctx.draw_line(p0, p1, 1.1, crack_core);
+                ctx.draw_line(p1, p2, 0.9, crack_core);
+            }
+        }
         ctx.stroke_rect(
             Rect::new(0.0, 0.0, vp_w, vp_h),
-            if view.get_flow().get_rollback_active() {
-                10.0
-            } else {
-                6.5
-            },
+            if is_rb { 10.5 } else { 6.5 },
             Color::rgba(248, 62, 52, danger_a),
         );
     }
 }
 
-/// Computes the toast notification banner rectangle, constraining landscape toasts strictly within the left stage column so they never collide with the right-hand tab strip.
+/// Computes the toast notification banner rectangle clear of the zone header across desktop, mobile portrait, and mobile landscape layouts.
 ///
 /// # Arguments
 ///
@@ -2489,26 +4082,40 @@ pub(crate) fn draw_hud_view(
 ///
 /// - `Rect` - Toast banner bounding rectangle.
 pub(crate) fn compute_toast_rect(lay: &UiLayout, text: &str, scale: f32) -> Rect {
-    if lay.get_mode() == LayoutMode::MobileLandscape {
-        let stage: Rect = lay.get_center_panel();
-        let max_tw: f32 = (stage.get_width() - 12.0).max(120.0);
-        let desired_tw: f32 = (measure_text_w(text, 11.4, scale) + 22.0).min(max_tw);
-        return Rect::new(
-            stage.get_x() + (stage.get_width() - desired_tw) * 0.5,
-            stage.get_y() + 4.0,
-            desired_tw,
-            28.0,
-        );
+    let stage: Rect = lay.get_center_panel();
+    match lay.get_mode() {
+        LayoutMode::MobileLandscape => {
+            let max_tw: f32 = (stage.get_width() - 12.0).max(120.0);
+            let desired_tw: f32 = (measure_text_w(text, 11.2, scale) + 20.0).min(max_tw);
+            Rect::new(
+                stage.get_x() + (stage.get_width() - desired_tw) * 0.5,
+                stage.get_y() + 92.0,
+                desired_tw,
+                26.0,
+            )
+        }
+        LayoutMode::MobilePortrait => {
+            let safe: Rect = lay.get_safe_rect();
+            let max_tw: f32 = (safe.get_width() - 16.0).max(180.0);
+            let desired_tw: f32 = (measure_text_w(text, 12.0, scale) + 28.0).min(max_tw);
+            Rect::new(
+                safe.get_x() + (safe.get_width() - desired_tw) * 0.5,
+                (lay.get_bottom_nav().get_y() - 36.0).max(stage.get_y() + 72.0),
+                desired_tw,
+                30.0,
+            )
+        }
+        LayoutMode::Desktop => {
+            let max_tw: f32 = (stage.get_width() - 24.0).clamp(200.0, 480.0);
+            let desired_tw: f32 = (measure_text_w(text, 12.4, scale) + 32.0).min(max_tw);
+            Rect::new(
+                stage.get_x() + (stage.get_width() - desired_tw) * 0.5,
+                stage.get_y() + 126.0,
+                desired_tw,
+                30.0,
+            )
+        }
     }
-    let safe: Rect = lay.get_safe_rect();
-    let max_tw: f32 = (safe.get_width() - 16.0).max(180.0);
-    let desired_tw: f32 = (measure_text_w(text, 13.0, scale) + 34.0).min(max_tw);
-    Rect::new(
-        safe.get_x() + (safe.get_width() - desired_tw) * 0.5,
-        lay.get_top_bar().bottom() + 6.0,
-        desired_tw,
-        32.0,
-    )
 }
 
 /// Renders modal overlays, dilemma scrims, and transient toasts above the live VFX layer.
@@ -2642,11 +4249,12 @@ fn draw_title_screen(
             rollback_active: false,
             risk_pct: 0.0,
             combo: 8,
+            relic_count: (view.get_portfolio().owned_relic_count() as usize).max(3),
+            momentum: 0.76,
         },
     );
     let card_r: Rect = tlay.get_card_rect();
-    ctx.fill_rounded_rect(card_r, Color::rgba(8, 10, 18, 168), 18.0);
-    ctx.stroke_rounded_rect(card_r, 1.0, Color::rgba(255, 214, 98, 46), 18.0);
+    draw_monumental_panel(ctx, card_r, Color::rgba(255, 216, 102, 255), true, 184);
     let pad_x: f32 = tlay.get_card_pad_x();
     let text_x: f32 = card_r.get_x() + pad_x;
     let text_w: f32 = (card_r.get_width() - pad_x * 2.0).max(160.0);
@@ -2668,8 +4276,31 @@ fn draw_title_screen(
         ),
         UI_TITLE_EN,
         if compact_h { 10.4 } else { 11.6 },
-        Color::rgba(255, 214, 98, 238),
+        Color::rgba(255, 218, 104, 244),
     );
+    let div_y: f32 = tlay.get_title_en_y() + if compact_h { 14.0 } else { 18.0 };
+    let div_cx: f32 = card_r.get_x() + card_r.get_width() * 0.5;
+    let div_hw: f32 = (text_w * 0.28).clamp(48.0, 132.0);
+    if div_y + 2.0 < tlay.get_subtitle_y() {
+        ctx.draw_line(
+            Point::new(div_cx - div_hw, div_y),
+            Point::new(div_cx - 8.0, div_y),
+            1.0,
+            Color::rgba(255, 218, 106, 132),
+        );
+        ctx.draw_line(
+            Point::new(div_cx + 8.0, div_y),
+            Point::new(div_cx + div_hw, div_y),
+            1.0,
+            Color::rgba(255, 218, 106, 132),
+        );
+        draw_diamond_stud(
+            ctx,
+            Point::new(div_cx, div_y),
+            2.8,
+            Color::rgba(255, 232, 146, 224),
+        );
+    }
     let sub_copy: String = if has_save {
         format!(
             "已存档：轮回 {} · 海拔 {:.0}% · 存在点 {} · 顿悟 {}",
@@ -3035,6 +4666,32 @@ fn draw_asset_card(
         Color::rgba(136, 162, 198, 52)
     };
     ctx.fill_rounded_rect(rect, bg, 10.0);
+    if afford {
+        ctx.fill_rounded_rect(
+            Rect::new(
+                rect.get_x() + 2.0,
+                rect.get_y() + 2.0,
+                (rect.get_width() - 4.0).max(2.0),
+                rect.get_height() * 0.36,
+            ),
+            Color::rgba(255, 255, 255, if hovered { 26 } else { 14 }),
+            8.0,
+        );
+        ctx.fill_rounded_rect(
+            Rect::new(
+                rect.get_x() + 2.0,
+                rect.get_y() + 6.0,
+                3.0,
+                (rect.get_height() - 12.0).max(4.0),
+            ),
+            if hovered {
+                Color::rgba(255, 226, 114, 245)
+            } else {
+                Color::rgba(104, 238, 168, 225)
+            },
+            1.5,
+        );
+    }
     ctx.stroke_rounded_rect(rect, if afford { 1.4 } else { 1.0 }, border, 10.0);
     let isz: f32 = (rect.get_height() * 0.62).clamp(24.0, 34.0);
     ctx.draw_image(
@@ -3146,6 +4803,23 @@ fn draw_school_card(
         Color::rgba(19, 24, 36, 224)
     };
     ctx.fill_rounded_rect(rect, bg, 9.0);
+    if is_active || hovered {
+        ctx.fill_rounded_rect(
+            Rect::new(
+                rect.get_x() + 2.0,
+                rect.get_y() + 2.0,
+                (rect.get_width() - 4.0).max(2.0),
+                rect.get_height() * 0.40,
+            ),
+            Color::rgba(
+                sc_col.get_red(),
+                sc_col.get_green(),
+                sc_col.get_blue(),
+                if is_active { 32 } else { 16 },
+            ),
+            7.0,
+        );
+    }
     ctx.stroke_rounded_rect(
         rect,
         if is_active { 1.7 } else { 1.0 },
@@ -3267,16 +4941,78 @@ fn draw_left_panel(
     );
 }
 
-/// Renders the panoramic center mountain slope arena with animated Sisyphus, sculpted boulder, stamina/grip bars, Titan Surge, and rollback catch alert.
+/// Renders the playable boulder slope diorama spanning continuously down to the panel floor behind HUD chrome and stage VFX.
 ///
 /// # Arguments
 ///
 /// - `&mut GameRenderContext<'_>` - Active render context.
-/// - `Point` - Current pointer position.
-/// - `(f32, f32)` - Active screen-shake offset.
-/// - `&UiLayout` - Precomputed HUD geometry.
+/// - `(f32, f32)` - Active camera shake offset.
+/// - `&UiLayout` - Precomputed safe-area HUD geometry.
 /// - `&HudView<'_>` - Live game state snapshot.
-fn draw_center_panel(
+fn draw_center_stage(
+    ctx: &mut GameRenderContext<'_>,
+    shake: (f32, f32),
+    lay: &UiLayout,
+    view: &HudView<'_>,
+) {
+    let panel: Rect = lay.get_center_panel();
+    let flow: &FlowEngine = view.get_flow();
+    let school: School = view.get_prestige().get_school();
+    let zone: MountainZone = flow.zone_at_altitude();
+    let in_flow: bool = flow.get_in_flow();
+    let in_surge: bool = flow.get_surge_secs() > 0.0;
+    let risk_pct: f64 = flow.collapse_risk(school) * 100.0;
+    let oc: Point = lay.get_orb_center();
+    let cx: f32 = oc.get_x() + shake.0;
+    let cy: f32 = oc.get_y() + shake.1;
+    let zoom_scale: f32 = (1.0 + view.get_camera_zoom()).clamp(0.88, 1.16);
+    let base_r: f32 = lay.get_orb_radius() * zoom_scale;
+    let pulse: f32 =
+        flow.get_stone_pulse() * (base_r * 0.09) + (view.get_anim_time() * 3.1).sin() * 1.8;
+    let wide_rhythm: bool = view.get_portfolio().has_relic(RelicKind::ChalkOfAtlas);
+    let stage_rect: Rect = Rect::new(
+        panel.get_x(),
+        panel.get_y(),
+        panel.get_width(),
+        panel.get_height(),
+    );
+    draw_slope_diorama(
+        ctx,
+        stage_rect,
+        view.get_icons(),
+        StoneVisual {
+            center: Point::new(cx, cy),
+            radius: base_r + pulse,
+            anim_time: view.get_anim_time(),
+            kick: view.get_impact_kick(),
+            boulder_rot: view.get_display_boulder_rot(),
+            stride_anim: view.get_display_stride_anim(),
+            stride_phase: flow.get_stride_phase(),
+            show_rhythm_guide: view.get_settings().get_rhythm_guide(),
+            wide_rhythm,
+            slope_deg: zone.slope_degrees(),
+            zone,
+            in_flow,
+            in_surge,
+            rollback_active: flow.get_rollback_active(),
+            risk_pct,
+            combo: flow.get_combo(),
+            relic_count: view.get_portfolio().owned_relic_count() as usize,
+            momentum: flow.get_momentum(),
+        },
+    );
+}
+
+/// Renders the center arena monumental frame, top zone header strip, pending pot plate, dark obsidian bottom dock, gauges, and action buttons cleanly above stage VFX.
+///
+/// # Arguments
+///
+/// - `&mut GameRenderContext<'_>` - Active render context.
+/// - `Point` - Current pointer coordinate.
+/// - `(f32, f32)` - Active camera shake offset.
+/// - `&UiLayout` - Precomputed safe-area HUD geometry.
+/// - `&HudView<'_>` - Live game state snapshot.
+fn draw_center_chrome(
     ctx: &mut GameRenderContext<'_>,
     ptr: Point,
     shake: (f32, f32),
@@ -3302,15 +5038,36 @@ fn draw_center_panel(
         zone.accent_color()
     };
     let glow_active: bool = flow.get_rollback_active() || (in_flow || in_surge);
-    draw_monumental_panel(ctx, panel, accent, glow_active, 38);
     let pad_x: f32 = if is_mobile { 10.0 } else { 16.0 };
-    let hdr_strip: Rect = Rect::new(
-        panel.get_x() + 6.0,
-        panel.get_y() + 4.0,
-        panel.get_width() - 12.0,
-        if is_mobile { 62.0 } else { 70.0 },
+    let gauge_y: f32 = lay.get_surge_btn().get_y() - if is_mobile { 14.0 } else { 26.0 };
+    let dock_top: f32 = gauge_y - if is_mobile { 15.0 } else { 19.0 };
+    let dock_rect: Rect = Rect::new(
+        panel.get_x() + 2.0,
+        dock_top,
+        (panel.get_width() - 4.0).max(20.0),
+        (panel.bottom() - dock_top - 2.0).max(40.0),
     );
-    ctx.fill_rounded_rect(hdr_strip, Color::rgba(8, 11, 20, 168), 10.0);
+    ctx.fill_rounded_rect(dock_rect, Color::rgba(9, 13, 23, 240), 10.0);
+    ctx.draw_line(
+        Point::new(dock_rect.get_x() + 10.0, dock_rect.get_y() + 0.5),
+        Point::new(dock_rect.right() - 10.0, dock_rect.get_y() + 0.5),
+        1.0,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 118),
+    );
+    draw_monumental_panel(ctx, panel, accent, glow_active, 0);
+    let hdr_strip: Rect = Rect::new(
+        panel.get_x() + 5.0,
+        panel.get_y() + 4.0,
+        panel.get_width() - 10.0,
+        if is_mobile { 60.0 } else { 68.0 },
+    );
+    ctx.fill_rounded_rect(hdr_strip, Color::rgba(9, 13, 23, 228), 10.0);
+    ctx.stroke_rounded_rect(
+        hdr_strip,
+        0.9,
+        Color::rgba(accent.get_red(), accent.get_green(), accent.get_blue(), 72),
+        10.0,
+    );
     let bar_w: f32 = (panel.get_width() - pad_x * 2.0).max(120.0);
     let pill_w: f32 = if is_mobile { 116.0 } else { 148.0 };
     let flow_pill: Rect = Rect::new(
@@ -3427,96 +5184,110 @@ fn draw_center_panel(
         fill_col,
         track_h * 0.5,
     );
+    ctx.fill_rounded_rect(
+        Rect::new(
+            track.get_x() + 1.0,
+            track.get_y() + 1.0,
+            (fill_w - 2.0).max(2.0),
+            track_h * 0.42,
+        ),
+        Color::rgba(255, 255, 245, 72),
+        track_h * 0.25,
+    );
+    if alt > 1.5 {
+        ctx.fill_circle(
+            Point::new(track.get_x() + fill_w, track.get_y() + track_h * 0.5),
+            track_h * 0.48,
+            Color::rgba(255, 252, 232, 236),
+        );
+    }
     let oc: Point = lay.get_orb_center();
-    let cx: f32 = oc.get_x() + shake.0;
     let cy: f32 = oc.get_y() + shake.1;
     let zoom_scale: f32 = (1.0 + view.get_camera_zoom()).clamp(0.88, 1.16);
     let base_r: f32 = lay.get_orb_radius() * zoom_scale;
-    let pulse: f32 =
-        flow.get_stone_pulse() * (base_r * 0.09) + (view.get_anim_time() * 3.1).sin() * 1.8;
-    let wide_rhythm: bool = view.get_portfolio().has_relic(RelicKind::ChalkOfAtlas);
-    let gauge_y: f32 = lay.get_surge_btn().get_y() - if is_mobile { 14.0 } else { 26.0 };
-    let stage_rect: Rect = Rect::new(
-        panel.get_x(),
-        panel.get_y(),
-        panel.get_width(),
-        (gauge_y - 16.0 - panel.get_y()).max(110.0),
-    );
-    draw_slope_diorama(
-        ctx,
-        stage_rect,
-        view.get_icons(),
-        StoneVisual {
-            center: Point::new(cx, cy),
-            radius: base_r + pulse,
-            anim_time: view.get_anim_time(),
-            kick: view.get_impact_kick(),
-            boulder_rot: flow.get_boulder_rot(),
-            stride_anim: flow.get_sisyphus_stride_anim(),
-            stride_phase: flow.get_stride_phase(),
-            show_rhythm_guide: view.get_settings().get_rhythm_guide(),
-            wide_rhythm,
-            slope_deg: zone.slope_degrees(),
-            zone,
-            in_flow,
-            in_surge,
-            rollback_active: flow.get_rollback_active(),
-            risk_pct,
-            combo: flow.get_combo(),
-        },
-    );
     let pot_val: f64 = flow.get_pending_pot() * mult;
+    let tight_stage: bool = panel.get_height() < 325.0;
     let plate_w: f32 = if is_mobile { 172.0 } else { 224.0 };
-    let plate_h: f32 = if is_mobile { 36.0 } else { 44.0 };
-    let plate_y: f32 = (track.bottom() + 6.0)
-        .min(cy - base_r - plate_h - 10.0)
-        .max(track.bottom() + 3.0);
+    let plate_h: f32 = if tight_stage {
+        24.0
+    } else if is_mobile {
+        34.0
+    } else {
+        44.0
+    };
+    let plate_y: f32 = if tight_stage {
+        hdr_strip.bottom() + 4.0
+    } else {
+        (hdr_strip.bottom() + 6.0)
+            .min(cy - base_r - plate_h - 10.0)
+            .max(hdr_strip.bottom() + 4.0)
+    };
     let pot_plate: Rect = Rect::new(
         panel.get_x() + (panel.get_width() - plate_w) * 0.5,
         plate_y,
         plate_w,
         plate_h,
     );
-    ctx.fill_rounded_rect(pot_plate, Color::rgba(10, 14, 24, 224), 11.0);
-    ctx.stroke_rounded_rect(pot_plate, 1.2, Color::rgba(255, 234, 162, 185), 11.0);
+    ctx.fill_rounded_rect(pot_plate, Color::rgba(10, 14, 24, 224), 10.0);
+    ctx.stroke_rounded_rect(pot_plate, 1.2, Color::rgba(255, 234, 162, 185), 10.0);
     let pot_str: String = format!("待结算奖池 {}", format_num(pot_val));
-    draw_centered_text(
-        ctx,
-        Rect::new(
-            pot_plate.get_x(),
-            pot_plate.get_y() + 2.0,
-            plate_w,
-            plate_h * 0.54,
-        ),
-        &pot_str,
-        if is_mobile { 12.6 } else { 15.8 },
-        Color::rgba(255, 238, 164, 255),
-    );
-    draw_centered_text(
-        ctx,
-        Rect::new(
-            pot_plate.get_x(),
-            pot_plate.get_y() + plate_h * 0.52,
-            plate_w,
-            plate_h * 0.44,
-        ),
-        if is_mobile {
-            UI_ORB_HINT_MOBILE_ZH
-        } else {
-            UI_ORB_HINT_DESKTOP_ZH
-        },
-        if is_mobile { 9.0 } else { 10.2 },
-        Color::rgba(198, 220, 246, 238),
-    );
+    if tight_stage {
+        draw_centered_text(
+            ctx,
+            pot_plate,
+            &pot_str,
+            11.8,
+            Color::rgba(255, 238, 164, 255),
+        );
+    } else {
+        draw_centered_text(
+            ctx,
+            Rect::new(
+                pot_plate.get_x(),
+                pot_plate.get_y() + 2.0,
+                plate_w,
+                plate_h * 0.54,
+            ),
+            &pot_str,
+            if is_mobile { 12.6 } else { 15.8 },
+            Color::rgba(255, 238, 164, 255),
+        );
+        draw_centered_text(
+            ctx,
+            Rect::new(
+                pot_plate.get_x(),
+                pot_plate.get_y() + plate_h * 0.52,
+                plate_w,
+                plate_h * 0.44,
+            ),
+            if is_mobile {
+                UI_ORB_HINT_MOBILE_ZH
+            } else {
+                UI_ORB_HINT_DESKTOP_ZH
+            },
+            if is_mobile { 9.0 } else { 10.2 },
+            Color::rgba(198, 220, 246, 238),
+        );
+    }
     if flow.get_rollback_active() {
         let alert_w: f32 = (panel.get_width() - 28.0).clamp(210.0, 380.0);
         let alert_r: Rect = Rect::new(
             panel.get_x() + (panel.get_width() - alert_w) * 0.5,
-            cy - 26.0,
+            cy - 30.0,
             alert_w,
-            52.0,
+            60.0,
         );
-        ctx.fill_rounded_rect(alert_r, Color::rgba(168, 22, 24, 244), 12.0);
+        ctx.fill_rounded_rect(
+            Rect::new(
+                alert_r.get_x() - 4.0,
+                alert_r.get_y() - 4.0,
+                alert_r.get_width() + 8.0,
+                alert_r.get_height() + 8.0,
+            ),
+            Color::rgba(255, 64, 52, 86),
+            15.0,
+        );
+        ctx.fill_rounded_rect(alert_r, Color::rgba(156, 18, 22, 248), 12.0);
         ctx.stroke_rounded_rect(alert_r, 2.2, Color::rgba(255, 236, 138, 252), 12.0);
         let catch_lbl: String = format!(
             "{} ({:.2}s)",
@@ -3529,10 +5300,28 @@ fn draw_center_panel(
         );
         draw_centered_text(
             ctx,
-            alert_r,
+            Rect::new(alert_r.get_x(), alert_r.get_y() + 4.0, alert_w, 34.0),
             &catch_lbl,
             13.4,
             Color::rgba(255, 248, 212, 255),
+        );
+        let rb_frac: f32 = (flow.get_rollback_timer() / BASE_ROLLBACK_WINDOW_SECS).clamp(0.0, 1.0);
+        let bar_r: Rect = Rect::new(
+            alert_r.get_x() + 14.0,
+            alert_r.bottom() - 14.0,
+            alert_w - 28.0,
+            6.5,
+        );
+        ctx.fill_rounded_rect(bar_r, Color::rgba(48, 8, 12, 238), 3.2);
+        ctx.fill_rounded_rect(
+            Rect::new(
+                bar_r.get_x(),
+                bar_r.get_y(),
+                (bar_r.get_width() * rb_frac).max(4.0),
+                6.5,
+            ),
+            Color::rgba(255, 226, 112, 252),
+            3.2,
         );
     }
     let half_gw: f32 = (bar_w - 10.0) * 0.5;
@@ -3569,31 +5358,43 @@ fn draw_center_panel(
         half_gw,
         7.0,
     );
+    let stam_fill_w: f32 = (half_gw * stam_frac).max(3.0);
     ctx.fill_rounded_rect(stam_r, Color::rgba(22, 28, 42, 236), 3.5);
     ctx.fill_rounded_rect(
-        Rect::new(
-            stam_r.get_x(),
-            stam_r.get_y(),
-            (half_gw * stam_frac).max(3.0),
-            7.0,
-        ),
+        Rect::new(stam_r.get_x(), stam_r.get_y(), stam_fill_w, 7.0),
         Color::rgba(92, 236, 158, 248),
         3.5,
     );
-    ctx.fill_rounded_rect(grip_r, Color::rgba(22, 28, 42, 236), 3.5);
     ctx.fill_rounded_rect(
         Rect::new(
-            grip_r.get_x(),
-            grip_r.get_y(),
-            (half_gw * grip_frac).max(3.0),
-            7.0,
+            stam_r.get_x() + 1.0,
+            stam_r.get_y() + 1.0,
+            (stam_fill_w - 2.0).max(2.0),
+            2.6,
         ),
+        Color::rgba(255, 255, 250, 74),
+        1.3,
+    );
+    let grip_fill_w: f32 = (half_gw * grip_frac).max(3.0);
+    ctx.fill_rounded_rect(grip_r, Color::rgba(22, 28, 42, 236), 3.5);
+    ctx.fill_rounded_rect(
+        Rect::new(grip_r.get_x(), grip_r.get_y(), grip_fill_w, 7.0),
         if grip_frac < 0.35 {
             Color::rgba(255, 96, 78, 250)
         } else {
             Color::rgba(116, 198, 255, 248)
         },
         3.5,
+    );
+    ctx.fill_rounded_rect(
+        Rect::new(
+            grip_r.get_x() + 1.0,
+            grip_r.get_y() + 1.0,
+            (grip_fill_w - 2.0).max(2.0),
+            2.6,
+        ),
+        Color::rgba(255, 255, 250, 74),
+        1.3,
     );
     let can_surge: bool = flow.can_activate_surge();
     let surge_base: &str = if is_mobile {
@@ -3720,28 +5521,46 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
     let cw: f32 = (cw_box - pad_x * 2.0).max(10.0);
     let ch: f32 = (ch_box - pad_y * 2.0).max(10.0);
     let base_y: f32 = (cy + pad_y + ch).round();
-    let fill_upper: Color = Color::rgba(
+    let fill_a: Color = Color::rgba(
         phase_col.get_red(),
         phase_col.get_green(),
         phase_col.get_blue(),
-        42,
+        72,
     );
-    let fill_lower: Color = Color::rgba(
+    let fill_b: Color = Color::rgba(
         phase_col.get_red(),
         phase_col.get_green(),
         phase_col.get_blue(),
-        14,
+        44,
+    );
+    let fill_c: Color = Color::rgba(
+        phase_col.get_red(),
+        phase_col.get_green(),
+        phase_col.get_blue(),
+        22,
+    );
+    let fill_d: Color = Color::rgba(
+        phase_col.get_red(),
+        phase_col.get_green(),
+        phase_col.get_blue(),
+        8,
+    );
+    let glow_wide: Color = Color::rgba(
+        phase_col.get_red(),
+        phase_col.get_green(),
+        phase_col.get_blue(),
+        34,
     );
     let glow_line: Color = Color::rgba(
         phase_col.get_red(),
         phase_col.get_green(),
         phase_col.get_blue(),
-        52,
+        78,
     );
     let crest_col: Color = Color::rgba(
-        phase_col.get_red().saturating_add(48),
-        phase_col.get_green().saturating_add(48),
-        phase_col.get_blue().saturating_add(48),
+        phase_col.get_red().saturating_add(58),
+        phase_col.get_green().saturating_add(58),
+        phase_col.get_blue().saturating_add(58),
         255,
     );
     let mut last_pt: Point = Point::new((cx + pad_x).round() + 0.5, base_y);
@@ -3755,75 +5574,129 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
             (cy + pad_y + ch * (1.0 - ((prev_v - lo) / span).clamp(0.0, 1.0) as f32)).round() + 0.5;
         let y1: f32 =
             (cy + pad_y + ch * (1.0 - ((curr_v - lo) / span).clamp(0.0, 1.0) as f32)).round() + 0.5;
-        let mid_y0: f32 = ((y0 + base_y) * 0.5).round();
-        let mid_y1: f32 = ((y1 + base_y) * 0.5).round();
-        ctx.fill_triangle(
-            Point::new(x0, mid_y0),
-            Point::new(x0, y0),
-            Point::new(x1, y1),
-            fill_upper,
-        );
-        ctx.fill_triangle(
-            Point::new(x0, mid_y0),
-            Point::new(x1, y1),
-            Point::new(x1, mid_y1),
-            fill_upper,
-        );
-        ctx.fill_triangle(
-            Point::new(x0, base_y),
-            Point::new(x0, mid_y0),
-            Point::new(x1, mid_y1),
-            fill_lower,
-        );
-        ctx.fill_triangle(
-            Point::new(x0, base_y),
-            Point::new(x1, mid_y1),
-            Point::new(x1, base_y),
-            fill_lower,
-        );
-        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 2.8, glow_line);
-        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 1.8, phase_col);
+        let band_cols: [Color; 4] = [fill_a, fill_b, fill_c, fill_d];
+        for (b_idx, &b_col) in band_cols.iter().enumerate() {
+            let t0: f32 = b_idx as f32 * 0.25;
+            let t1: f32 = (b_idx + 1) as f32 * 0.25;
+            let ay0: f32 = y0 + (base_y - y0) * t0;
+            let ay1: f32 = y1 + (base_y - y1) * t0;
+            let by0: f32 = y0 + (base_y - y0) * t1;
+            let by1: f32 = y1 + (base_y - y1) * t1;
+            ctx.fill_triangle(
+                Point::new(x0, by0),
+                Point::new(x0, ay0),
+                Point::new(x1, ay1),
+                b_col,
+            );
+            ctx.fill_triangle(
+                Point::new(x0, by0),
+                Point::new(x1, ay1),
+                Point::new(x1, by1),
+                b_col,
+            );
+        }
+        if idx % 2 == 0 {
+            let delta_norm: f32 =
+                (((curr_v - prev_v).abs() / (span * 0.14)).clamp(0.08, 1.0)) as f32;
+            let bar_h: f32 = (ch * 0.20 * delta_norm).clamp(2.0, 16.0);
+            let bar_col: Color = if curr_v >= prev_v {
+                Color::rgba(92, 236, 164, 68)
+            } else {
+                Color::rgba(255, 96, 86, 68)
+            };
+            ctx.fill_rect(Rect::new(x1 - 1.2, base_y - bar_h, 2.4, bar_h), bar_col);
+        }
+        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 5.6, glow_wide);
+        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 3.0, glow_line);
+        ctx.draw_line(Point::new(x0, y0), Point::new(x1, y1), 1.9, phase_col);
         ctx.draw_line(
             Point::new(x0, y0 - 0.5),
             Point::new(x1, y1 - 0.5),
-            0.9,
+            0.95,
             crest_col,
         );
         last_pt = Point::new(x1, y1);
     }
+    ctx.draw_line(
+        Point::new(cx + pad_x, last_pt.get_y()),
+        Point::new(cx + cw_box - pad_x, last_pt.get_y()),
+        0.9,
+        Color::rgba(
+            phase_col.get_red(),
+            phase_col.get_green(),
+            phase_col.get_blue(),
+            64,
+        ),
+    );
     if port.get_shards() > 1e-4 {
         let avg_t: f32 = ((port.get_shard_avg_cost() - lo) / span).clamp(0.0, 1.0) as f32;
         let avg_y: f32 = (cy + pad_y + ch * (1.0 - avg_t)).round() + 0.5;
-        ctx.draw_line(
-            Point::new(cx + pad_x, avg_y),
-            Point::new(cx + pad_x + cw, avg_y),
-            1.1,
-            Color::rgba(255, 224, 108, 220),
+        let mut dx: f32 = cx + pad_x;
+        while dx < cx + pad_x + cw {
+            ctx.draw_line(
+                Point::new(dx, avg_y),
+                Point::new((dx + 6.0).min(cx + pad_x + cw), avg_y),
+                1.2,
+                Color::rgba(255, 224, 108, 225),
+            );
+            dx += 10.0;
+        }
+        let pill: Rect = Rect::new(cx + pad_x + 2.0, (avg_y - 13.0).max(cy + 14.0), 34.0, 12.0);
+        ctx.fill_rounded_rect(pill, Color::rgba(36, 30, 14, 225), 3.5);
+        draw_centered_text(
+            ctx,
+            pill,
+            UI_CHART_AVG_ZH,
+            8.6,
+            Color::rgba(255, 232, 134, 250),
         );
     }
     if port.get_short_stake() > 1e-4 {
         let sh_t: f32 = ((port.get_short_entry_price() - lo) / span).clamp(0.0, 1.0) as f32;
         let sh_y: f32 = (cy + pad_y + ch * (1.0 - sh_t)).round() + 0.5;
-        ctx.draw_line(
-            Point::new(cx + pad_x, sh_y),
-            Point::new(cx + pad_x + cw, sh_y),
-            1.1,
-            Color::rgba(212, 132, 255, 220),
+        let mut dx: f32 = cx + pad_x;
+        while dx < cx + pad_x + cw {
+            ctx.draw_line(
+                Point::new(dx, sh_y),
+                Point::new((dx + 6.0).min(cx + pad_x + cw), sh_y),
+                1.2,
+                Color::rgba(212, 132, 255, 225),
+            );
+            dx += 10.0;
+        }
+        let pill: Rect = Rect::new(cx + pad_x + 40.0, (sh_y - 13.0).max(cy + 14.0), 34.0, 12.0);
+        ctx.fill_rounded_rect(pill, Color::rgba(34, 18, 48, 225), 3.5);
+        draw_centered_text(
+            ctx,
+            pill,
+            UI_CHART_SHORT_ZH,
+            8.6,
+            Color::rgba(226, 174, 255, 250),
         );
     }
     ctx.draw_text(
         Point::new(cx + 8.0, cy + 3.0),
         format!("HIGH {:.0}", hi),
         9.5,
-        Color::rgba(186, 212, 240, 215),
+        Color::rgba(196, 220, 246, 224),
     );
     ctx.draw_text(
         Point::new(cx + 8.0, cy + ch_box - 14.0),
         format!("LOW {:.0}", lo),
         9.5,
-        Color::rgba(186, 212, 240, 215),
+        Color::rgba(196, 220, 246, 224),
     );
-    let beacon_r: f32 = 5.5 + (view.get_anim_time() * 4.5).sin().abs() * 3.0;
+    let beacon_r: f32 = 6.5 + (view.get_anim_time() * 4.8).sin().abs() * 3.8;
+    ctx.fill_circle(
+        last_pt,
+        beacon_r * 1.45,
+        Color::rgba(
+            phase_col.get_red(),
+            phase_col.get_green(),
+            phase_col.get_blue(),
+            36,
+        ),
+    );
     ctx.fill_circle(
         last_pt,
         beacon_r,
@@ -3831,11 +5704,27 @@ fn draw_market_chart(ctx: &mut GameRenderContext<'_>, chart: Rect, view: &HudVie
             phase_col.get_red(),
             phase_col.get_green(),
             phase_col.get_blue(),
-            68,
+            86,
         ),
     );
-    ctx.fill_circle(last_pt, 3.6, phase_col);
-    ctx.fill_circle(last_pt, 1.8, Color::rgba(255, 255, 250, 255));
+    ctx.fill_circle(last_pt, 3.8, phase_col);
+    ctx.fill_circle(last_pt, 1.9, Color::rgba(255, 255, 250, 255));
+    let live_str: String = format!("{:.1}", market.get_price());
+    let live_pill: Rect = Rect::new(
+        (last_pt.get_x() - 52.0).max(cx + 58.0),
+        (last_pt.get_y() - 8.0).clamp(cy + 4.0, cy + ch_box - 19.0),
+        42.0,
+        15.0,
+    );
+    ctx.fill_rounded_rect(live_pill, Color::rgba(10, 14, 24, 236), 4.5);
+    ctx.stroke_rounded_rect(live_pill, 1.0, phase_col, 4.5);
+    draw_centered_text(
+        ctx,
+        live_pill,
+        &live_str,
+        9.2,
+        Color::rgba(255, 250, 236, 252),
+    );
 }
 
 /// Collects active temporary philosophical buff descriptions and active relic synergies for display.
@@ -4483,14 +6372,6 @@ fn draw_codex_overlay(
     match active_tab {
         CodexTab::Relics => {
             let all_relics: [RelicKind; 6] = RelicKind::all();
-            let relic_icons: [IconKind; 6] = [
-                IconKind::Stoicism,
-                IconKind::Hedonism,
-                IconKind::Credit,
-                IconKind::Absurdism,
-                IconKind::Nihilism,
-                IconKind::Codex,
-            ];
             for (idx, rect) in relic_rects.iter().enumerate() {
                 let relic: RelicKind = all_relics[idx];
                 let owned: bool = port.has_relic(relic);
@@ -4500,7 +6381,7 @@ fn draw_codex_overlay(
                 ctx.fill_rounded_rect(
                     *rect,
                     if owned {
-                        Color::rgba(32, 46, 64, 246)
+                        Color::rgba(18, 44, 42, 248)
                     } else if can_buy && hov {
                         Color::rgba(46, 54, 72, 248)
                     } else {
@@ -4508,34 +6389,56 @@ fn draw_codex_overlay(
                     },
                     10.0,
                 );
+                if owned || can_buy {
+                    ctx.fill_rounded_rect(
+                        Rect::new(
+                            rect.get_x() + 2.0,
+                            rect.get_y() + 2.0,
+                            (rect.get_width() - 4.0).max(2.0),
+                            rect.get_height() * 0.28,
+                        ),
+                        if owned {
+                            Color::rgba(82, 236, 168, 28)
+                        } else {
+                            Color::rgba(col.get_red(), col.get_green(), col.get_blue(), 22)
+                        },
+                        8.0,
+                    );
+                }
                 ctx.stroke_rounded_rect(
                     *rect,
-                    if owned || can_buy { 1.6 } else { 1.0 },
                     if owned {
-                        col
+                        1.9
                     } else if can_buy {
-                        Color::rgba(255, 224, 108, 225)
+                        1.5
+                    } else {
+                        1.0
+                    },
+                    if owned {
+                        Color::rgba(82, 236, 168, 245)
+                    } else if can_buy {
+                        Color::rgba(255, 224, 108, 228)
                     } else {
                         Color::rgba(130, 152, 184, 64)
                     },
                     10.0,
                 );
-                let med_sz: f32 = 34.0;
-                let med_cx: f32 = rect.get_x() + 10.0 + med_sz * 0.5;
-                let med_cy: f32 = rect.get_y() + 10.0 + med_sz * 0.5;
+                let med_sz: f32 = 36.0;
+                let med_cx: f32 = rect.get_x() + 8.0 + med_sz * 0.5;
+                let med_cy: f32 = rect.get_y() + 9.0 + med_sz * 0.5;
                 ctx.fill_circle(
                     Point::new(med_cx, med_cy),
-                    med_sz * 0.56,
+                    med_sz * 0.58,
                     Color::rgba(
                         col.get_red(),
                         col.get_green(),
                         col.get_blue(),
-                        if owned { 74 } else { 30 },
+                        if owned { 86 } else { 36 },
                     ),
                 );
                 ctx.draw_image(
-                    Rect::new(rect.get_x() + 10.0, rect.get_y() + 10.0, med_sz, med_sz),
-                    view.get_icons().icon(relic_icons[idx]),
+                    Rect::new(rect.get_x() + 8.0, rect.get_y() + 9.0, med_sz, med_sz),
+                    view.get_icons().icon(IconKind::for_relic(relic)),
                 );
                 let badge: String = if owned {
                     UI_RELIC_OWNED_ZH.to_string()
@@ -4546,18 +6449,18 @@ fn draw_codex_overlay(
                 };
                 draw_fitted_text(
                     ctx,
-                    Point::new(rect.get_x() + 52.0, rect.get_y() + 10.0),
-                    rect.get_width() - 62.0,
+                    Point::new(rect.get_x() + 50.0, rect.get_y() + 10.0),
+                    rect.get_width() - 58.0,
                     relic.name_zh(),
                     13.6,
                     col,
                 );
                 draw_fitted_text(
                     ctx,
-                    Point::new(rect.get_x() + 52.0, rect.get_y() + 30.0),
-                    rect.get_width() - 62.0,
+                    Point::new(rect.get_x() + 50.0, rect.get_y() + 30.0),
+                    rect.get_width() - 58.0,
                     relic.desc_zh(),
-                    10.4,
+                    10.2,
                     Color::rgba(226, 238, 250, 245),
                 );
                 if rect.get_height() >= 86.0 {

@@ -584,3 +584,128 @@ fn mobile_welcome_toast_omits_desktop_keybinds() {
     assert!(!scene.get_toast_text().contains("[F]"));
     assert!(!scene.get_toast_text().contains("[C]"));
 }
+
+#[test]
+fn bespoke_relic_medallions_are_distinct_from_each_other_and_doctrines() {
+    let atlas: IconAtlas = IconAtlas::create();
+    let relics: [RelicKind; 6] = RelicKind::all();
+    let schools: [School; 5] = School::all();
+    let assets: [AssetKind; 4] = AssetKind::all();
+    let mut relic_kinds: Vec<IconKind> = Vec::with_capacity(relics.len());
+    for relic in relics {
+        let kind: IconKind = IconKind::for_relic(relic);
+        assert!(!relic_kinds.contains(&kind));
+        for school in schools {
+            assert_ne!(kind, IconKind::for_school(school));
+        }
+        for asset in assets {
+            assert_ne!(kind, IconKind::for_asset(asset));
+        }
+        assert_ne!(kind, IconKind::Codex);
+        relic_kinds.push(kind);
+    }
+    let bufs: Vec<ImageBuffer> = relic_kinds
+        .iter()
+        .map(|k: &IconKind| atlas.icon(*k))
+        .collect();
+    for i in 0..bufs.len() {
+        assert_eq!(bufs[i].get_width(), 64);
+        assert_eq!(bufs[i].get_height(), 64);
+        for j in (i + 1)..bufs.len() {
+            assert_ne!(bufs[i].get_pixels(), bufs[j].get_pixels());
+        }
+    }
+}
+
+#[test]
+fn rotating_boulder_sheets_provide_distinct_prebaked_angles_per_zone() {
+    let atlas: IconAtlas = IconAtlas::create();
+    for zone in MountainZone::all() {
+        let sheet: &SpriteSheet = atlas.boulder_sheet(zone);
+        let tex: &ImageBuffer = sheet.get_texture();
+        assert_eq!(sheet.get_frame_width(), 128);
+        assert_eq!(sheet.get_frame_height(), 128);
+        assert_eq!(sheet.get_columns(), 4);
+        assert_eq!(tex.get_width(), 512);
+        assert_eq!(tex.get_height(), 512);
+        let r0: Rect = sheet.frame_rect(0);
+        let r4: Rect = sheet.frame_rect(4);
+        let w: usize = tex.get_width() as usize;
+        let pixels: &[u8] = tex.get_pixels();
+        let mut diff_px: usize = 0;
+        for py in 16..112_usize {
+            for px in 16..112_usize {
+                let i0: usize = ((r0.get_y() as usize + py) * w + (r0.get_x() as usize + px)) * 4;
+                let i4: usize = ((r4.get_y() as usize + py) * w + (r4.get_x() as usize + px)) * 4;
+                let dr: i32 = (pixels[i0] as i32 - pixels[i4] as i32).abs();
+                let dg: i32 = (pixels[i0 + 1] as i32 - pixels[i4 + 1] as i32).abs();
+                let db: i32 = (pixels[i0 + 2] as i32 - pixels[i4 + 2] as i32).abs();
+                if dr + dg + db > 18 {
+                    diff_px += 1;
+                }
+            }
+        }
+        assert!(diff_px > 600);
+    }
+}
+
+#[test]
+fn vfx_celebration_banner_and_harmonic_pulse_lifecycle_verified() {
+    let mut vfx: VfxEngine = VfxEngine::create();
+    assert!(!vfx.has_active_celebration());
+    vfx.trigger_celebration(
+        "踏入新山域 · 云巅圣阶".to_string(),
+        "云海金雾与雄鹰盘旋".to_string(),
+        Color::rgba(255, 224, 108, 255),
+        700.0,
+        2.4,
+    );
+    assert!(vfx.has_active_celebration());
+    vfx.spawn_harmonic_pulse(700.0, 400.0, Color::rgba(255, 226, 98, 255));
+    assert!(vfx.get_rings().len() >= 3);
+    for _ in 0..80 {
+        vfx.update(0.05);
+    }
+    assert!(!vfx.has_active_celebration());
+}
+
+#[test]
+fn vfx_floating_labels_stagger_vertically_without_overlapping() {
+    let mut vfx: VfxEngine = VfxEngine::create();
+    let gold: Color = Color::rgba(255, 224, 112, 255);
+    vfx.spawn_float(640.0, 360.0, "+2.7".to_string(), 16.0, gold);
+    vfx.spawn_float(640.0, 360.0, "+2.8".to_string(), 16.0, gold);
+    vfx.spawn_float(640.0, 360.0, "+2.9".to_string(), 16.0, gold);
+    assert_eq!(vfx.get_floats().len(), 3);
+    for i in 0..3_usize {
+        for j in (i + 1)..3_usize {
+            let dy: f32 = (vfx.get_floats()[i].get_y() - vfx.get_floats()[j].get_y()).abs();
+            assert!(dy >= 18.0);
+        }
+    }
+}
+
+#[test]
+fn desktop_and_mobile_toasts_clear_zone_header_and_stay_in_bounds() {
+    let desk_lay: UiLayout =
+        compute_ui_layout(1440.0, 900.0, SafeAreaInsets::default(), MobileTab::Assets);
+    let desk_toast: Rect = compute_toast_rect(&desk_lay, TOAST_SURGE_ON_ZH, 2.0);
+    let desk_stage: Rect = desk_lay.get_center_panel();
+    assert!(desk_toast.get_y() >= desk_stage.get_y() + 118.0);
+    assert!(desk_toast.get_x() >= desk_stage.get_x() - 0.5);
+    assert!(desk_toast.right() <= desk_stage.right() + 0.5);
+    let port_lay: UiLayout =
+        compute_ui_layout(390.0, 844.0, SafeAreaInsets::default(), MobileTab::Assets);
+    let port_toast: Rect = compute_toast_rect(&port_lay, TOAST_WELCOME_MOBILE_ZH, 3.0);
+    let port_stage: Rect = port_lay.get_center_panel();
+    assert!(port_toast.get_y() >= port_stage.get_y() + 68.0);
+    assert!(port_toast.bottom() <= port_lay.get_bottom_nav().get_y() + 0.5);
+    let land_lay: UiLayout =
+        compute_ui_layout(844.0, 390.0, SafeAreaInsets::default(), MobileTab::Assets);
+    let land_toast: Rect = compute_toast_rect(&land_lay, TOAST_WELCOME_MOBILE_ZH, 3.0);
+    let land_stage: Rect = land_lay.get_center_panel();
+    assert!(land_toast.get_y() >= land_stage.get_y() + 68.0);
+    assert!(land_toast.get_x() >= land_stage.get_x() - 0.5);
+    assert!(land_toast.right() <= land_stage.right() + 0.5);
+    assert!(land_toast.right() < land_lay.get_bottom_nav().get_x());
+}

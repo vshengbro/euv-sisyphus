@@ -1,12 +1,18 @@
 use super::*;
 
-/// Pre-baked `2x2`-supersampled procedural icon (`64x64`) and sculpted zone boulder (`160x160`) atlas shared in O(1).
+/// Pre-baked `2x2`-supersampled procedural icon (`64x64`), sculpted zone boulder (`160x160`), 16-angle rotating boulder sheets (`512x512`), Gaussian glow sprite, and painterly volumetric cloud sheets shared in O(1).
 #[derive(Clone, CustomDebug, Getter)]
 pub struct IconAtlas {
-    /// Array of 16 supersampled `64x64` RGBA8 icons indexed by [`IconKind::index`].
+    /// Array of 22 supersampled `64x64` RGBA8 icons indexed by [`IconKind::index`].
     pub(crate) icons: [ImageBuffer; ICON_COUNT],
     /// Array of 4 supersampled `160x160` RGBA8 physically shaded sculpted boulders per mountain zone.
     pub(crate) boulders: [ImageBuffer; BOULDER_ZONE_COUNT],
+    /// Array of 4 pre-baked `512x512` `4x4` rotating normal-mapped boulder sprite sheets (16 angles per zone).
+    pub(crate) boulder_sheets: [SpriteSheet; BOULDER_ZONE_COUNT],
+    /// Pre-baked `128x128` smooth radial Gaussian glow sprite sheet for zero-banding sun bloom and auras.
+    pub(crate) glow_sheet: SpriteSheet,
+    /// Pre-baked `512x128` two-variant painterly cumulus cloud bank sprite sheet with lit undersides.
+    pub(crate) cloud_sheet: SpriteSheet,
 }
 
 /// Precomputed title-screen safe-area geometry guaranteeing proportional hero diorama framing and card-contained buttons.
@@ -110,6 +116,12 @@ pub(crate) struct StoneVisual {
     /// Active combo count.
     #[get(type(copy))]
     pub(crate) combo: u32,
+    /// Count of permanently forged Mythic Relics driving progressive rune ignition (`0..=6`).
+    #[get(type(copy))]
+    pub(crate) relic_count: usize,
+    /// Current continuous click momentum gauge in `[0.0, 1.0]` driving trailing arcs and exertion.
+    #[get(type(copy))]
+    pub(crate) momentum: f32,
 }
 
 /// Computed safe-area-bounded responsive geometry for desktop, mobile portrait, and mobile landscape HUDs.
@@ -270,4 +282,10 @@ pub struct HudView<'a> {
     pub(crate) flow: &'a FlowEngine,
     /// Live philosophy and prestige state reference.
     pub(crate) prestige: &'a PrestigeState,
+    /// Smoothly interpolated visual boulder rotation angle in radians.
+    #[get(type(copy))]
+    pub(crate) display_boulder_rot: f32,
+    /// Smoothly interpolated visual Sisyphus stride animation phase in radians.
+    #[get(type(copy))]
+    pub(crate) display_stride_anim: f32,
 }

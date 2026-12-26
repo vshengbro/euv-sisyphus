@@ -92,4 +92,10 @@ pub struct SisyphusScene {
     /// Y coordinate where the active swipe gesture started.
     #[get(type(copy))]
     pub(crate) swipe_start_y: f32,
+    /// Smoothly interpolated visual boulder roll angle in radians tracking `flow.boulder_rot`.
+    #[get(type(copy))]
+    pub(crate) display_boulder_rot: f32,
+    /// Smoothly interpolated visual Sisyphus stride phase in radians tracking `flow.sisyphus_stride_anim`.
+    #[get(type(copy))]
+    pub(crate) display_stride_anim: f32,
 }

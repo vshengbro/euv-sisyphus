@@ -77,6 +77,8 @@ impl SisyphusScene {
         vfx.set_quality_scale(settings.get_graphics_quality().particle_scale());
         let sound: SoundEngine = SoundEngine::create(headless);
         sound.apply_settings(settings.get_audio_volume(), settings.get_muted());
+        let init_rot: f32 = flow.get_boulder_rot();
+        let init_stride: f32 = flow.get_sisyphus_stride_anim();
         Self {
             screen: UiScreen::Title,
             help_return: UiScreen::Title,
@@ -111,6 +113,8 @@ impl SisyphusScene {
             swipe_active: false,
             swipe_start_x: 0.0,
             swipe_start_y: 0.0,
+            display_boulder_rot: init_rot,
+            display_stride_anim: init_stride,
         }
     }
 
@@ -391,23 +395,54 @@ impl SisyphusScene {
             } => {
                 self.get_mut_portfolio().add_essence(instant_gain);
                 let combo: u32 = self.get_flow().get_combo();
+                let slope_rad: f32 = self
+                    .get_flow()
+                    .zone_at_altitude()
+                    .slope_degrees()
+                    .to_radians();
+                let contact_x: f32 = oc.get_x() - lay.get_orb_radius() * 0.42;
                 let contact_y: f32 = oc.get_y() + lay.get_orb_radius() * 0.72;
                 self.get_mut_vfx().spawn_slope_debris(
-                    oc.get_x() - lay.get_orb_radius() * 0.45,
+                    contact_x,
                     contact_y,
                     if is_crit { 9 } else { 4 },
                     zone_col,
+                );
+                let friction_col: Color = if self.get_flow().get_surge_secs() > 0.0 {
+                    Color::rgba(142, 232, 255, 252)
+                } else {
+                    Color::rgba(255, 204, 92, 248)
+                };
+                self.get_mut_vfx().spawn_friction_sparks(
+                    contact_x,
+                    contact_y,
+                    if is_crit {
+                        12
+                    } else if stride == StrideQuality::Perfect {
+                        8
+                    } else {
+                        5
+                    },
+                    slope_rad,
+                    friction_col,
                 );
                 if let Some(new_zone) = zone_changed {
                     self.get_sound().play(SoundEvent::ZoneAscend);
                     self.get_mut_vfx().add_zoom_impulse(-0.06);
                     self.get_mut_vfx()
-                        .trigger_flash(new_zone.accent_color(), 0.32);
-                    self.show_toast(format!(
-                        "踏入新山域：{} · {}",
-                        new_zone.name_zh(),
-                        new_zone.subtitle_zh()
-                    ));
+                        .trigger_flash(new_zone.accent_color(), 0.34);
+                    self.get_mut_vfx().spawn_harmonic_pulse(
+                        oc.get_x(),
+                        oc.get_y(),
+                        new_zone.accent_color(),
+                    );
+                    self.get_mut_vfx().trigger_celebration(
+                        format!("✦ 踏入新山域 · {} ✦", new_zone.name_zh()),
+                        new_zone.subtitle_zh().to_string(),
+                        new_zone.accent_color(),
+                        oc.get_x(),
+                        2.5,
+                    );
                 }
                 if is_crit {
                     self.get_sound().play(SoundEvent::CritResonance);
@@ -453,12 +488,17 @@ impl SisyphusScene {
                     self.get_sound().play(SoundEvent::PerfectStride(streak));
                     self.get_mut_vfx().add_trauma(0.32);
                     self.get_mut_vfx().add_zoom_impulse(0.045);
+                    self.get_mut_vfx().spawn_harmonic_pulse(
+                        oc.get_x(),
+                        oc.get_y(),
+                        Color::rgba(255, 226, 98, 255),
+                    );
                     self.get_mut_vfx().spawn_burst(
                         oc.get_x(),
                         oc.get_y(),
                         20,
                         Color::rgba(255, 226, 102, 252),
-                        true,
+                        false,
                     );
                     self.get_mut_vfx().spawn_homing_orbs_to(
                         oc,
@@ -608,6 +648,13 @@ impl SisyphusScene {
                     FLOAT_SUMMIT_ZH.to_string(),
                     24.0,
                     Color::rgba(255, 242, 148, 255),
+                );
+                self.get_mut_vfx().trigger_celebration(
+                    UI_CELEB_SUMMIT_TITLE_ZH.to_string(),
+                    UI_CELEB_SUMMIT_SUB_ZH.to_string(),
+                    Color::rgba(255, 226, 98, 255),
+                    oc.get_x(),
+                    2.8,
                 );
                 self.show_toast(format!(
                     "{} (+{} 存在点, +{} 顿悟)",
@@ -928,6 +975,8 @@ impl SisyphusScene {
                 self.set_market(MarketEngine::create());
                 self.set_flow(FlowEngine::create());
                 self.set_prestige(PrestigeState::create());
+                self.set_display_boulder_rot(0.0);
+                self.set_display_stride_anim(0.0);
                 self.set_screen(UiScreen::Playing);
                 self.get_sound().play(SoundEvent::Ascend);
                 self.get_mut_vfx()
@@ -1332,6 +1381,15 @@ impl SisyphusScene {
                         320.0,
                         Color::rgba(255, 238, 148, 255),
                     );
+                    self.get_mut_vfx().trigger_celebration(
+                        format!("✦ 永恒轮回 #{} 飞升 ✦", asc_num),
+                        UI_CELEB_ASCEND_SUB_ZH.to_string(),
+                        Color::rgba(232, 182, 255, 255),
+                        oc.get_x(),
+                        3.0,
+                    );
+                    self.set_display_boulder_rot(0.0);
+                    self.set_display_stride_anim(0.0);
                     self.show_toast(format!(
                         "永恒轮回 #{} 完成！获得 +{} 顿悟 (全局倍率 x{:.2})",
                         asc_num,
@@ -1570,13 +1628,51 @@ impl GameScene for SisyphusScene {
         if !is_playing {
             return;
         }
-        if self.get_flow().get_surge_secs() > 0.0 {
+        let target_rot: f32 = self.get_flow().get_boulder_rot();
+        let target_stride: f32 = self.get_flow().get_sisyphus_stride_anim();
+        let smooth_k: f32 = (safe_dt * 14.0).clamp(0.0, 1.0);
+        let cur_rot: f32 = self.get_display_boulder_rot();
+        let cur_stride: f32 = self.get_display_stride_anim();
+        self.set_display_boulder_rot(cur_rot + (target_rot - cur_rot) * smooth_k);
+        self.set_display_stride_anim(cur_stride + (target_stride - cur_stride) * smooth_k);
+        if self.get_flow().get_surge_secs() > 0.0 || self.get_flow().get_rollback_active() {
             let next_sv: f32 = self.get_surge_vfx_accum() + safe_dt;
-            if next_sv >= 0.09 {
+            if next_sv >= 0.085 {
                 self.set_surge_vfx_accum(0.0);
-                let arena: Rect = self.active_layout().get_center_panel();
-                self.get_mut_vfx()
-                    .spawn_speed_lines(arena, 5, Color::rgba(255, 224, 108, 220));
+                let lay: UiLayout = self.active_layout();
+                let arena: Rect = lay.get_center_panel();
+                let oc: Point = lay.get_orb_center();
+                let slope_rad: f32 = self
+                    .get_flow()
+                    .zone_at_altitude()
+                    .slope_degrees()
+                    .to_radians();
+                if self.get_flow().get_rollback_active() {
+                    self.get_mut_vfx().spawn_friction_sparks(
+                        oc.get_x(),
+                        oc.get_y() + lay.get_orb_radius() * 0.72,
+                        6,
+                        slope_rad,
+                        Color::rgba(255, 92, 68, 250),
+                    );
+                } else {
+                    self.get_mut_vfx()
+                        .spawn_speed_lines(arena, 5, Color::rgba(255, 224, 108, 224));
+                    self.get_mut_vfx().spawn_friction_sparks(
+                        oc.get_x() - lay.get_orb_radius() * 0.40,
+                        oc.get_y() + lay.get_orb_radius() * 0.72,
+                        4,
+                        slope_rad,
+                        Color::rgba(146, 232, 255, 245),
+                    );
+                    self.get_mut_vfx().spawn_lightning(
+                        oc.get_x(),
+                        oc.get_y(),
+                        1,
+                        lay.get_orb_radius() * 1.65,
+                        Color::rgba(136, 226, 255, 238),
+                    );
+                }
             } else {
                 self.set_surge_vfx_accum(next_sv);
             }
@@ -1627,9 +1723,8 @@ impl GameScene for SisyphusScene {
             if next_acc >= 0.85 {
                 self.set_passive_orb_accum(0.0);
                 let lay: UiLayout = self.active_layout();
-                let lp: Rect = lay.get_left_panel();
-                let origin: Point =
-                    Point::new(lp.get_x() + lp.get_width() * 0.55, lp.get_y() + 64.0);
+                let bar: Rect = lay.get_top_bar();
+                let origin: Point = Point::new(bar.get_x() + 96.0, bar.bottom() + 14.0);
                 self.get_mut_vfx().spawn_homing_orbs_to(
                     origin,
                     lay.get_ledger_anchor(),
@@ -1695,20 +1790,40 @@ impl GameScene for SisyphusScene {
         self.refresh_safe_insets();
         let in_flow_or_surge: bool =
             self.get_flow().get_in_flow() || self.get_flow().get_surge_secs() > 0.0;
-        let bg_altitude: f32 =
-            if self.get_screen() == UiScreen::Title && !self.get_save().get_has_saved_run() {
-                42.0
-            } else {
-                self.get_flow().get_altitude()
-            };
+        let is_title: bool = self.get_screen() == UiScreen::Title;
+        let bg_altitude: f32 = if is_title && !self.get_save().get_has_saved_run() {
+            42.0
+        } else {
+            self.get_flow().get_altitude()
+        };
+        let vista: (f32, f32, f32, f32, bool) = if is_title {
+            (vp_w * 0.5, vp_w, 0.0, vp_h, true)
+        } else {
+            let lay: UiLayout = self.active_layout();
+            let panel: Rect = lay.get_center_panel();
+            let is_mob: bool = lay.get_mode() != LayoutMode::Desktop;
+            let hdr_h: f32 = if is_mob { 66.0 } else { 74.0 };
+            let bot_h: f32 = if is_mob { 74.0 } else { 116.0 };
+            (
+                panel.get_x() + panel.get_width() * 0.5,
+                panel.get_width(),
+                panel.get_y() + hdr_h,
+                (panel.get_height() - hdr_h - bot_h).max(120.0),
+                false,
+            )
+        };
         draw_backdrop(
             ctx,
             Size::new(vp_w, vp_h),
-            self.get_anim_time(),
-            in_flow_or_surge,
-            bg_altitude,
-            self.get_flow().get_weather(),
-            self.get_settings().get_graphics_quality(),
+            self.get_icons(),
+            (
+                self.get_anim_time(),
+                bg_altitude,
+                in_flow_or_surge,
+                self.get_flow().get_weather(),
+                self.get_settings().get_graphics_quality(),
+            ),
+            vista,
         );
         let shake: (f32, f32) = self.get_vfx().shake_offset();
         let view: HudView<'_> = HudView {
@@ -1736,9 +1851,11 @@ impl GameScene for SisyphusScene {
             market: self.get_market(),
             flow: self.get_flow(),
             prestige: self.get_prestige(),
+            display_boulder_rot: self.get_display_boulder_rot(),
+            display_stride_anim: self.get_display_stride_anim(),
         };
-        draw_hud_view(ctx, vp_w, vp_h, shake, &view);
-        self.get_vfx().render(ctx);
+        draw_hud_view(ctx, vp_w, vp_h, shake, &view, self.get_vfx());
+        self.get_vfx().render_overlay(ctx);
         draw_hud_overlays(ctx, vp_w, vp_h, &view);
     }
 }
